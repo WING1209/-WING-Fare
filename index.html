@@ -3,102 +3,93 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>運送運賃・原価シミュレーター（人件費・CSV一括・Excel出力対応）</title>
+<title>運送運賃・原価シミュレーター（提出用Excel出力・付帯作業明細対応）</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
   :root {
-    --primary: #2563eb;
-    --primary-dark: #1d4ed8;
-    --success: #059669;
+    --primary: #1d4ed8;
+    --primary-dark: #1e40af;
+    --success: #047857;
     --bg: #f1f5f9;
     --card: #ffffff;
     --text: #0f172a;
     --muted: #64748b;
-    --border: #e2e8f0;
+    --border: #cbd5e1;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.5;
-    padding: 20px;
+    background: var(--bg); color: var(--text); line-height: 1.5; padding: 18px;
   }
-  .container { max-width: 1200px; margin: 0 auto; }
+  .container { max-width: 1240px; margin: 0 auto; }
   header {
     display: flex; justify-content: space-between; align-items: flex-end;
-    flex-wrap: wrap; gap: 12px; margin-bottom: 18px;
+    flex-wrap: wrap; gap: 12px; margin-bottom: 16px;
   }
-  header h1 { font-size: 1.45rem; font-weight: 800; }
-  header p { font-size: 0.85rem; color: var(--muted); }
-  .badge {
-    display: inline-block; background: #dbeafe; color: #1e40af;
-    font-size: 0.75rem; font-weight: 700; padding: 3px 8px; border-radius: 999px;
-  }
-  .grid {
-    display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 18px; align-items: start;
-  }
-  @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+  header h1 { font-size: 1.4rem; font-weight: 800; }
+  header p { font-size: 0.84rem; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: 1.28fr 0.72fr; gap: 16px; align-items: start; }
+  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
   .card {
     background: var(--card); border: 1px solid var(--border);
-    border-radius: 12px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-    margin-bottom: 16px;
+    border-radius: 12px; padding: 16px; margin-bottom: 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
   }
   .section-title {
-    font-size: 0.95rem; font-weight: 700; margin-bottom: 12px;
-    padding-bottom: 6px; border-bottom: 2px solid var(--bg);
-    display: flex; justify-content: space-between; align-items: center;
+    font-size: 0.94rem; font-weight: 700; margin-bottom: 10px;
+    padding-bottom: 6px; border-bottom: 2px solid #e2e8f0;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
   }
-  .form-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+  .form-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
   .form-row-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 10px; }
-  @media (max-width: 640px) {
-    .form-row, .form-row-2 { grid-template-columns: 1fr; }
+  @media (max-width: 640px) { .form-row-3, .form-row-2 { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 0.76rem; font-weight: 600; color: #334155; margin-bottom: 3px; }
+  input[type="number"], input[type="text"], select, textarea {
+    width: 100%; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 0.88rem; background: #fff;
   }
-  label { display: block; font-size: 0.78rem; font-weight: 600; color: #334155; margin-bottom: 3px; }
-  input[type="number"], input[type="text"], select {
-    width: 100%; padding: 8px 9px; border: 1px solid #cbd5e1;
-    border-radius: 7px; font-size: 0.9rem; background: #fff;
-  }
+  textarea { resize: vertical; min-height: 62px; }
   .hint { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
-  .ref-box {
-    background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;
-    padding: 10px 12px; font-size: 0.8rem; margin-bottom: 12px;
-  }
-  .ref-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 6px; }
-  .checkbox-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
-  .check-item {
-    display: flex; align-items: center; gap: 6px; padding: 7px 9px;
-    border: 1px solid var(--border); border-radius: 7px; background: #f8fafc; font-size: 0.83rem;
-  }
   .btn {
-    padding: 9px 13px; border: none; border-radius: 8px;
-    font-size: 0.85rem; font-weight: 700; cursor: pointer;
+    padding: 8px 12px; border: none; border-radius: 8px; font-size: 0.84rem;
+    font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   }
   .btn-primary { background: var(--primary); color: #fff; }
   .btn-primary:hover { background: var(--primary-dark); }
   .btn-success { background: var(--success); color: #fff; }
   .btn-secondary { background: #e2e8f0; color: var(--text); }
-  .btn-sm { padding: 5px 9px; font-size: 0.76rem; }
-  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .sticky-calc { position: sticky; top: 16px; }
-  .summary-box {
-    background: linear-gradient(135deg, #1e293b, #0f172a);
-    color: #fff; border-radius: 10px; padding: 16px; margin-bottom: 12px;
+  .btn-danger { background: #fee2e2; color: #991b1b; }
+  .btn-sm { padding: 5px 8px; font-size: 0.76rem; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .work-toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .work-toolbar select { flex: 1; min-width: 240px; }
+  .work-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  .work-table th, .work-table td { border: 1px solid #e2e8f0; padding: 6px; text-align: left; }
+  .work-table th { background: #f8fafc; font-weight: 700; }
+  .work-table input[type="number"], .work-table input[type="text"] { padding: 5px 6px; font-size: 0.82rem; }
+  .checkbox-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+  .check-item {
+    display: flex; align-items: center; gap: 6px; padding: 7px 9px;
+    border: 1px solid #e2e8f0; border-radius: 7px; background: #f8fafc; font-size: 0.82rem;
   }
-  .total-yen { font-size: 1.9rem; font-weight: 800; }
+  .sticky-panel { position: sticky; top: 14px; }
+  .summary-box {
+    background: linear-gradient(135deg, #0f172a, #1e3a8a);
+    color: #fff; border-radius: 10px; padding: 15px; margin-bottom: 12px;
+  }
+  .total-yen { font-size: 1.85rem; font-weight: 800; }
   .kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-  .kpi { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
-  .kpi .v { font-size: 0.98rem; font-weight: 700; }
-  .kpi .l { font-size: 0.7rem; color: var(--muted); }
+  .kpi { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px; text-align: center; }
+  .kpi .v { font-size: 0.95rem; font-weight: 700; }
+  .kpi .l { font-size: 0.69rem; color: var(--muted); }
   .breakdown { list-style: none; margin-bottom: 12px; }
   .breakdown li {
     display: flex; justify-content: space-between; padding: 6px 0;
-    border-bottom: 1px dashed var(--border); font-size: 0.85rem;
+    border-bottom: 1px dashed #e2e8f0; font-size: 0.84rem;
   }
   .breakdown li.strong { border-top: 2px solid var(--text); border-bottom: none; font-weight: 700; padding-top: 8px; }
-  .bar-track { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: #e2e8f0; margin-bottom: 6px; }
-  .status { font-size: 0.8rem; color: #065f46; background: #d1fae5; padding: 7px 10px; border-radius: 7px; margin-top: 8px; display: none; }
-  .warn { font-size: 0.78rem; color: #92400e; background: #fef3c7; padding: 7px 10px; border-radius: 7px; margin-top: 8px; display: none; }
+  .bar-track { display: flex; height: 11px; border-radius: 6px; overflow: hidden; background: #e2e8f0; margin-bottom: 6px; }
+  .msg-ok { display: none; background: #d1fae5; color: #065f46; padding: 8px 10px; border-radius: 7px; font-size: 0.8rem; margin-top: 8px; }
+  .msg-warn { display: none; background: #fef3c7; color: #92400e; padding: 8px 10px; border-radius: 7px; font-size: 0.8rem; margin-top: 8px; }
   .file-input { font-size: 0.82rem; }
 </style>
 </head>
@@ -106,12 +97,12 @@
 <div class="container">
   <header>
     <div>
-      <span class="badge">手動単価・再計算ボタン制 / CSV→Excel一括出力</span>
-      <h1 style="margin-top:4px;">運送運賃・原価シミュレーター</h1>
-      <p>単価手動入力 →「再計算して反映」ボタンで更新。複数配送コースのCSV取込＆コース別Excel出力に対応。</p>
+      <h1>運送運賃・原価シミュレーター（提出用Excel出力対応）</h1>
+      <p>手動単価入力 →「再計算して反映」で更新。付帯作業の複数追加・自社/相手先情報・CSV一括→コース別Excel出力に対応。</p>
     </div>
     <div class="btn-row">
       <button class="btn btn-primary" onclick="recalculateAll()">再計算して反映</button>
+      <button class="btn btn-secondary" onclick="saveCompanyInfo()">自社・相手先を保存</button>
       <button class="btn btn-secondary" onclick="resetDefaults()">初期値リセット</button>
     </div>
   </header>
@@ -119,36 +110,63 @@
   <div class="grid">
     <!-- 左：入力エリア -->
     <div>
-      <!-- 参考単価・任意API -->
+      <!-- 0. 自社・相手先情報 -->
       <div class="card">
-        <div class="section-title">
-          <span>参考単価（概算・手動上書き可）</span>
-          <button class="btn btn-secondary btn-sm" onclick="applyReferenceRates()">参考単価を入力欄へ反映</button>
+        <div class="section-title">0. 自社・相手先（荷主）情報（提出用試算表へ反映）</div>
+        <div class="form-row-2">
+          <div>
+            <label for="clientCompany">相手先 会社名</label>
+            <input type="text" id="clientCompany" value="株式会社〇〇商事">
+          </div>
+          <div>
+            <label for="clientContact">相手先 部署・担当者</label>
+            <input type="text" id="clientContact" value="物流管理部 山田 様">
+          </div>
         </div>
-        <div class="ref-box">
-          <div>※ブラウザのCORS制約上、政府サイト等の直接取得は失敗する場合があります。参考目安（2026年時点）を内蔵しています。</div>
-          <div class="ref-grid">
-            <div>・軽油全国平均目安：<strong>164.6円/L</strong>（基準 120円/L）</div>
-            <div>・最低賃金目安：埼玉 1,196円 / 東京 1,280円 / 全国 1,177円</div>
+        <div class="form-row-3">
+          <div>
+            <label for="quoteSubject">件名</label>
+            <input type="text" id="quoteSubject" value="定期配送運賃および付帯作業御見積書">
+          </div>
+          <div>
+            <label for="quoteDate">発行日</label>
+            <input type="text" id="quoteDate" value="2026-12-24">
+          </div>
+          <div>
+            <label for="quoteValid">有効期限</label>
+            <input type="text" id="quoteValid" value="発行日より30日間">
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div>
+            <label for="myCompany">自社 会社名</label>
+            <input type="text" id="myCompany" value="成田運輸株式会社">
+          </div>
+          <div>
+            <label for="myDeptContact">自社 営業所・担当者</label>
+            <input type="text" id="myDeptContact" value="八潮営業所 川名">
+          </div>
+          <div>
+            <label for="myTel">自社 連絡先（TEL/住所）</label>
+            <input type="text" id="myTel" value="048-000-0000 / 埼玉県八潮市">
           </div>
         </div>
         <div class="form-row-2">
           <div>
-            <label for="apiUrl">任意JSONエンドポイント（CORS許可時のみ）</label>
-            <input type="text" id="apiUrl" placeholder="例: https://example.com/rates.json">
+            <label for="invoiceRegNo">適格請求書発行事業者番号（任意）</label>
+            <input type="text" id="invoiceRegNo" value="T0000000000000">
           </div>
-          <div style="display:flex;align-items:flex-end;">
-            <button class="btn btn-secondary" style="width:100%;" onclick="fetchOptionalRates()">外部JSONから取得を試行</button>
+          <div>
+            <label for="quoteNote">備考・取引条件</label>
+            <input type="text" id="quoteNote" value="高速道路料金は実費精算、待機時間は規定超過分を別途申し受けます。">
           </div>
         </div>
-        <div id="statusMsg" class="status"></div>
-        <div id="warnMsg" class="warn"></div>
       </div>
 
       <!-- 1. コース・基本条件 -->
       <div class="card">
         <div class="section-title">1. 配送コース・基本条件</div>
-        <div class="form-row">
+        <div class="form-row-3">
           <div>
             <label for="courseName">コース名</label>
             <input type="text" id="courseName" value="関東Aコース（4t）">
@@ -171,7 +189,7 @@
             </select>
           </div>
         </div>
-        <div class="form-row">
+        <div class="form-row-3">
           <div>
             <label for="distance">走行距離（km）</label>
             <input type="number" id="distance" value="120" min="0" step="1">
@@ -185,171 +203,138 @@
             <input type="number" id="highway" value="4500" min="0" step="100">
           </div>
         </div>
-        <div class="form-row">
+        <div class="form-row-3">
           <div>
             <label for="waitUnits">超過待機（30分単位）</label>
             <input type="number" id="waitUnits" value="1" min="0" step="1">
           </div>
           <div>
-            <label for="workFee">付帯作業料（円）</label>
-            <input type="number" id="workFee" value="2000" min="0" step="500">
-          </div>
-          <div>
             <label for="staffType">人件費区分</label>
             <select id="staffType">
               <option value="driver" selected>ドライバー</option>
-              <option value="regular">正社員（内勤・兼務等）</option>
+              <option value="regular">正社員</option>
             </select>
           </div>
-        </div>
-      </div>
-
-      <!-- 2. 手動単価マスタ -->
-      <div class="card">
-        <div class="section-title">2. 運賃・燃料単価（すべて手動入力可）</div>
-        <div class="form-row">
           <div>
-            <label for="baseDistRate">距離制 基本料（円）</label>
-            <input type="number" id="baseDistRate" value="20000" min="0" step="500">
-          </div>
-          <div>
-            <label for="kmRate">距離単価（円/km）</label>
-            <input type="number" id="kmRate" value="220" min="0" step="5">
-          </div>
-          <div>
-            <label for="wait30Rate">待機30分単価（円）</label>
-            <input type="number" id="wait30Rate" value="1900" min="0" step="100">
-          </div>
-        </div>
-        <div class="form-row">
-          <div>
-            <label for="baseTimeRate">時間制 基本料・2h（円）</label>
-            <input type="number" id="baseTimeRate" value="24000" min="0" step="500">
-          </div>
-          <div>
-            <label for="hrRate">時間制 超過単価（円/h）</label>
-            <input type="number" id="hrRate" value="5200" min="0" step="100">
-          </div>
-          <div>
-            <label for="fuelEfficiency">燃費（km/L）</label>
-            <input type="number" id="fuelEfficiency" value="5.5" min="0.1" step="0.1">
-          </div>
-        </div>
-        <div class="form-row">
-          <div>
-            <label for="fuelPrice">軽油実勢価格（円/L）</label>
-            <input type="number" id="fuelPrice" value="164.6" min="0" step="0.1">
-          </div>
-          <div>
-            <label for="fuelBasePrice">軽油基準価格（円/L）</label>
-            <input type="number" id="fuelBasePrice" value="120" min="0" step="1">
-          </div>
-          <div>
-            <label for="taxRate">消費税率（%）</label>
-            <input type="number" id="taxRate" value="10" min="0" step="1">
-          </div>
-        </div>
-      </div>
-
-      <!-- 3. 人件費（割り返し時給） -->
-      <div class="card">
-        <div class="section-title">3. 人件費設定（月給から割り返し時給を参考算出）</div>
-        <div class="form-row">
-          <div>
-            <label for="driverSalary">ドライバー月給（円）</label>
-            <input type="number" id="driverSalary" value="360000" min="0" step="5000">
-          </div>
-          <div>
-            <label for="driverHours">ドライバー月稼働（h）</label>
-            <input type="number" id="driverHours" value="200" min="1" step="1">
-          </div>
-          <div>
-            <label for="driverHourlyRef">ドライバー参考時給（円/h）</label>
-            <input type="text" id="driverHourlyRef" readonly value="¥2,070">
-          </div>
-        </div>
-        <div class="form-row">
-          <div>
-            <label for="regularSalary">正社員月給（円）</label>
-            <input type="number" id="regularSalary" value="320000" min="0" step="5000">
-          </div>
-          <div>
-            <label for="regularHours">正社員月稼働（h）</label>
-            <input type="number" id="regularHours" value="165" min="1" step="1">
-          </div>
-          <div>
-            <label for="regularHourlyRef">正社員参考時給（円/h）</label>
-            <input type="text" id="regularHourlyRef" readonly value="¥2,230">
-          </div>
-        </div>
-        <div class="form-row-2">
-          <div>
-            <label for="burdenRate">法定福利費等 上乗せ率（%）</label>
-            <input type="number" id="burdenRate" value="15" min="0" step="1">
-            <div class="hint">※社会保険・賞与引当等の割り返し係数</div>
-          </div>
-          <div>
-            <label for="includeLaborInTotal">請求・試算合計への人件費扱い</label>
+            <label for="includeLaborInTotal">請求合計への人件費扱い</label>
             <select id="includeLaborInTotal">
               <option value="reference" selected>参考表示のみ（原価比較用）</option>
-              <option value="add">請求合計に原価加算（原価＋利益ベース）</option>
+              <option value="add">請求合計に原価加算</option>
             </select>
           </div>
         </div>
       </div>
 
-      <!-- 4. 割増率 -->
+      <!-- 2. 付帯作業（複数選択・テンプレ・個別金額） -->
       <div class="card">
-        <div class="section-title">4. 割増率（基本運賃へ適用・手動変更可）</div>
+        <div class="section-title">
+          <span>2. 付帯作業項目（複数追加・個別金額設定可）</span>
+          <button class="btn btn-secondary btn-sm" onclick="addWorkRow('手積み作業', 500, 1)">+ 空行/500円追加</button>
+        </div>
+        <div class="work-toolbar">
+          <select id="workTemplateSelect">
+            <option value="手積み作業|500">① 手積み作業（参考目安・不明時500円）</option>
+            <option value="手下ろし作業|500">② 手下ろし作業（参考目安・不明時500円）</option>
+            <option value="パレット積み替え作業|500">③ パレット積み替え作業（参考目安・不明時500円）</option>
+            <option value="マテハン回収作業|500">④ マテハン回収作業（参考目安・不明時500円）</option>
+            <option value="パレット回収作業|500">⑤ パレット回収作業（参考目安・不明時500円）</option>
+            <option value="商品回収作業（返品など）|500">⑥ 商品回収作業（返品など）（参考目安・不明時500円）</option>
+          </select>
+          <button class="btn btn-primary btn-sm" onclick="addSelectedWorkTemplate()">選択項目を追加</button>
+        </div>
+        <div class="hint" style="margin-bottom:8px;">
+          ※公的な一律定額表が存在しない付帯作業は、デフォルト単価を500円基準としています。単価・数量は行ごとに手動変更できます。
+        </div>
+        <table class="work-table">
+          <thead>
+            <tr>
+              <th style="width:38%;">作業項目名</th>
+              <th style="width:20%;">単価（円）</th>
+              <th style="width:14%;">数量</th>
+              <th style="width:16%;">小計（円）</th>
+              <th style="width:12%;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="workRowsBody"></tbody>
+        </table>
+      </div>
+
+      <!-- 3. 手動単価マスタ -->
+      <div class="card">
+        <div class="section-title">3. 運賃・燃料単価（手動入力可）</div>
+        <div class="form-row-3">
+          <div><label for="baseDistRate">距離制 基本料（円）</label><input type="number" id="baseDistRate" value="20000" min="0" step="500"></div>
+          <div><label for="kmRate">距離単価（円/km）</label><input type="number" id="kmRate" value="220" min="0" step="5"></div>
+          <div><label for="wait30Rate">待機30分単価（円）</label><input type="number" id="wait30Rate" value="1900" min="0" step="100"></div>
+        </div>
+        <div class="form-row-3">
+          <div><label for="baseTimeRate">時間制 基本料・2h（円）</label><input type="number" id="baseTimeRate" value="24000" min="0" step="500"></div>
+          <div><label for="hrRate">時間制 超過単価（円/h）</label><input type="number" id="hrRate" value="5200" min="0" step="100"></div>
+          <div><label for="fuelEfficiency">燃費（km/L）</label><input type="number" id="fuelEfficiency" value="5.5" min="0.1" step="0.1"></div>
+        </div>
+        <div class="form-row-3">
+          <div><label for="fuelPrice">軽油実勢価格（円/L）</label><input type="number" id="fuelPrice" value="164.6" min="0" step="0.1"></div>
+          <div><label for="fuelBasePrice">軽油基準価格（円/L）</label><input type="number" id="fuelBasePrice" value="120" min="0" step="1"></div>
+          <div><label for="taxRate">消費税率（%）</label><input type="number" id="taxRate" value="10" min="0" step="1"></div>
+        </div>
+      </div>
+
+      <!-- 4. 人件費（割り返し時給） -->
+      <div class="card">
+        <div class="section-title">4. 人件費設定（割り返し時給を参考算出）</div>
+        <div class="form-row-3">
+          <div><label for="driverSalary">ドライバー月給（円）</label><input type="number" id="driverSalary" value="360000" min="0" step="5000"></div>
+          <div><label for="driverHours">ドライバー月稼働（h）</label><input type="number" id="driverHours" value="200" min="1" step="1"></div>
+          <div><label for="driverHourlyRef">ドライバー参考時給</label><input type="text" id="driverHourlyRef" readonly value="¥2,070/h"></div>
+        </div>
+        <div class="form-row-3">
+          <div><label for="regularSalary">正社員月給（円）</label><input type="number" id="regularSalary" value="320000" min="0" step="5000"></div>
+          <div><label for="regularHours">正社員月稼働（h）</label><input type="number" id="regularHours" value="165" min="1" step="1"></div>
+          <div><label for="regularHourlyRef">正社員参考時給</label><input type="text" id="regularHourlyRef" readonly value="¥2,230/h"></div>
+        </div>
+        <div class="form-row-2">
+          <div><label for="burdenRate">法定福利費等 上乗せ率（%）</label><input type="number" id="burdenRate" value="15" min="0" step="1"></div>
+          <div><label class="hint" style="margin-top:20px;">参考：埼玉1,196円 / 東京1,280円 / 全国1,177円（2026年目安）</label></div>
+        </div>
+      </div>
+
+      <!-- 5. 割増率 -->
+      <div class="card">
+        <div class="section-title">5. 割増率（手動変更可）</div>
         <div class="checkbox-grid">
           <label class="check-item"><input type="checkbox" id="chkNight"> 深夜・早朝</label>
           <label class="check-item"><input type="checkbox" id="chkHoliday"> 休日配送</label>
           <label class="check-item"><input type="checkbox" id="chkReefer"> 冷凍・冷蔵</label>
           <label class="check-item"><input type="checkbox" id="chkDanger"> 危険物・特殊</label>
         </div>
-        <div class="form-row">
-          <div>
-            <label for="rateNight">深夜割増（%）</label>
-            <input type="number" id="rateNight" value="30" min="0" step="1">
-          </div>
-          <div>
-            <label for="rateHoliday">休日割増（%）</label>
-            <input type="number" id="rateHoliday" value="20" min="0" step="1">
-          </div>
-          <div>
-            <label for="rateReefer">冷凍割増（%）</label>
-            <input type="number" id="rateReefer" value="20" min="0" step="1">
-          </div>
+        <div class="form-row-3">
+          <div><label for="rateNight">深夜割増（%）</label><input type="number" id="rateNight" value="30" min="0" step="1"></div>
+          <div><label for="rateHoliday">休日割増（%）</label><input type="number" id="rateHoliday" value="20" min="0" step="1"></div>
+          <div><label for="rateReefer">冷凍割増（%）</label><input type="number" id="rateReefer" value="20" min="0" step="1"></div>
         </div>
-        <div class="form-row">
-          <div>
-            <label for="rateDanger">危険物割増（%）</label>
-            <input type="number" id="rateDanger" value="30" min="0" step="1">
-          </div>
+        <div class="form-row-3">
+          <div><label for="rateDanger">危険物割増（%）</label><input type="number" id="rateDanger" value="30" min="0" step="1"></div>
         </div>
       </div>
 
-      <!-- 5. 複数コースCSV一括＆Excel出力 -->
+      <!-- 6. 複数コースCSV一括＆Excel出力 -->
       <div class="card">
-        <div class="section-title">5. 複数配送コース一括計算（CSV取込 → コース別Excel出力）</div>
-        <p class="hint" style="margin-bottom:10px;">
-          フォーマットCSVをダウンロードし、コースごとの条件・単価を入力して取り込むと、<strong>コース別シート付きのExcel（.xlsx）</strong>を自動生成します。
-        </p>
+        <div class="section-title">6. 複数配送コース一括計算（CSV取込 → コース別Excel出力）</div>
         <div class="btn-row">
-          <button class="btn btn-secondary" onclick="downloadCsvTemplate()">CSVフォーマットをダウンロード</button>
+          <button class="btn btn-secondary" onclick="downloadCsvTemplate()">CSVフォーマットDL</button>
           <input type="file" id="csvFile" accept=".csv,text/csv" class="file-input" onchange="handleCsvUpload(event)">
         </div>
-        <div id="batchSummary" class="hint" style="margin-top:10px;"></div>
+        <div id="batchSummary" class="hint" style="margin-top:8px;"></div>
       </div>
     </div>
 
-    <!-- 右：結果表示 -->
-    <div class="sticky-calc">
+    <!-- 右：結果エリア -->
+    <div class="sticky-panel">
       <div class="card">
         <div class="summary-box">
-          <div style="font-size:0.78rem;opacity:0.8;">試算合計（税込）</div>
+          <div style="font-size:0.78rem;opacity:0.85;">試算合計（税込）</div>
           <div class="total-yen" id="resTotalTax">¥0</div>
-          <div style="font-size:0.84rem;opacity:0.9;">税抜：<span id="resSubTotal">¥0</span> / コース：<span id="resCourseName">-</span></div>
+          <div style="font-size:0.84rem;opacity:0.95;">税抜：<span id="resSubTotal">¥0</span> / <span id="resCourseName">-</span></div>
         </div>
 
         <div class="kpi-row">
@@ -362,25 +347,28 @@
           <li><span>基本運賃</span><strong id="resBase">¥0</strong></li>
           <li><span>割増料金</span><strong id="resSurcharge">¥0</strong></li>
           <li><span>燃料サーチャージ</span><strong id="resFuel">¥0</strong></li>
-          <li><span>待機・付帯作業料</span><strong id="resWork">¥0</strong></li>
+          <li><span>待機時間料</span><strong id="resWait">¥0</strong></li>
+          <li><span>付帯作業料（複数合計）</span><strong id="resWork">¥0</strong></li>
           <li><span>高速道路料金</span><strong id="resHighway">¥0</strong></li>
           <li><span>参考人件費（<span id="resStaffLabel">ドライバー</span>）</span><strong id="resLabor">¥0</strong></li>
           <li class="strong"><span>消費税</span><span id="resTax">¥0</span></li>
         </ul>
 
         <div class="bar-track">
-          <div id="barBase" style="background:#2563eb;width:0%;"></div>
-          <div id="barSurcharge" style="background:#8b5cf6;width:0%;"></div>
-          <div id="barFuelWork" style="background:#10b981;width:0%;"></div>
-          <div id="barHighway" style="background:#f59e0b;width:0%;"></div>
-          <div id="barLabor" style="background:#ef4444;width:0%;"></div>
+          <div id="barBase" style="background:#1d4ed8;width:0%;"></div>
+          <div id="barSurcharge" style="background:#7c3aed;width:0%;"></div>
+          <div id="barFuelWork" style="background:#059669;width:0%;"></div>
+          <div id="barHighway" style="background:#d97706;width:0%;"></div>
+          <div id="barLabor" style="background:#dc2626;width:0%;"></div>
         </div>
         <div class="hint">青:基本 / 紫:割増 / 緑:燃料・作業 / 黄:高速 / 赤:参考人件費</div>
 
         <div class="btn-row">
           <button class="btn btn-primary" style="flex:1;" onclick="recalculateAll()">再計算して反映</button>
-          <button class="btn btn-success" style="flex:1;" onclick="exportSingleExcel()">現在の試算をExcel出力</button>
+          <button class="btn btn-success" style="flex:1;" id="btnExportSingle" onclick="exportSingleExcel()">現在の試算をExcel出力</button>
         </div>
+        <div id="msgOk" class="msg-ok"></div>
+        <div id="msgWarn" class="msg-warn"></div>
       </div>
     </div>
   </div>
@@ -396,15 +384,49 @@
   };
 
   const yen = (n) => '¥' + Math.round(n || 0).toLocaleString('ja-JP');
-  const num = (id, fallback = 0) => {
+  const num = (id, fb = 0) => {
     const v = parseFloat(document.getElementById(id).value);
-    return Number.isFinite(v) ? v : fallback;
+    return Number.isFinite(v) ? v : fb;
   };
+  function notify(type, text) {
+    const ok = document.getElementById('msgOk');
+    const warn = document.getElementById('msgWarn');
+    ok.style.display = 'none'; warn.style.display = 'none';
+    const el = type === 'ok' ? ok : warn;
+    el.textContent = text; el.style.display = 'block';
+  }
 
-  function showMsg(id, text) {
-    const el = document.getElementById(id);
-    el.textContent = text;
-    el.style.display = 'block';
+  function addWorkRow(name = '手積み作業', unitPrice = 500, qty = 1) {
+    const tbody = document.getElementById('workRowsBody');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="text" class="w-name" value="${escapeHtml(name)}"></td>
+      <td><input type="number" class="w-price" value="${Number(unitPrice) || 500}" min="0" step="100"></td>
+      <td><input type="number" class="w-qty" value="${Number(qty) || 1}" min="0" step="1"></td>
+      <td class="w-sub" style="text-align:right;font-weight:700;">¥0</td>
+      <td style="text-align:center;"><button type="button" class="btn btn-danger btn-sm" onclick="this.closest('tr').remove()">削除</button></td>
+    `;
+    tbody.appendChild(tr);
+  }
+  function addSelectedWorkTemplate() {
+    const val = document.getElementById('workTemplateSelect').value;
+    const [name, price] = val.split('|');
+    addWorkRow(name, Number(price) || 500, 1);
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function readWorkRows() {
+    const rows = [];
+    document.querySelectorAll('#workRowsBody tr').forEach(tr => {
+      const name = tr.querySelector('.w-name')?.value.trim() || '付帯作業';
+      const unitPrice = Math.max(0, parseFloat(tr.querySelector('.w-price')?.value) || 0);
+      const qty = Math.max(0, parseFloat(tr.querySelector('.w-qty')?.value) || 0);
+      const subtotal = Math.round(unitPrice * qty);
+      tr.querySelector('.w-sub').textContent = yen(subtotal);
+      rows.push({ name, unitPrice, qty, subtotal });
+    });
+    return rows;
   }
 
   function onVehicleSelect() {
@@ -418,33 +440,41 @@
     document.getElementById('fuelEfficiency').value = d.mpg;
   }
 
-  function applyReferenceRates() {
-    document.getElementById('fuelPrice').value = 164.6;
-    document.getElementById('fuelBasePrice').value = 120;
-    document.getElementById('burdenRate').value = 15;
-    showMsg('statusMsg', '参考単価（軽油164.6円/L・法定福利費15%）を入力欄へ反映しました。「再計算して反映」を押してください。');
+  function saveCompanyInfo() {
+    const ids = ['clientCompany','clientContact','quoteSubject','quoteDate','quoteValid','myCompany','myDeptContact','myTel','invoiceRegNo','quoteNote'];
+    const obj = {};
+    ids.forEach(id => obj[id] = document.getElementById(id).value);
+    localStorage.setItem('wing_freight_company_info', JSON.stringify(obj));
+    notify('ok', '自社・相手先情報をブラウザに保存しました。');
   }
-
-  async function fetchOptionalRates() {
-    const url = document.getElementById('apiUrl').value.trim();
-    if (!url) {
-      showMsg('warnMsg', '外部JSON URLが未入力です。内蔵の参考単価（軽油164.6円/L等）をご利用ください。');
-      return;
-    }
+  function loadCompanyInfo() {
     try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      if (typeof data.dieselPrice === 'number') document.getElementById('fuelPrice').value = data.dieselPrice;
-      if (typeof data.driverSalary === 'number') document.getElementById('driverSalary').value = data.driverSalary;
-      if (typeof data.regularSalary === 'number') document.getElementById('regularSalary').value = data.regularSalary;
-      showMsg('statusMsg', '外部JSONから単価を取得しました。「再計算して反映」を押してください。');
-    } catch (e) {
-      showMsg('warnMsg', '外部取得に失敗しました（CORS制限またはURL不正）：' + e.message);
-    }
+      const raw = localStorage.getItem('wing_freight_company_info');
+      if (!raw) return;
+      const obj = JSON.parse(raw);
+      Object.entries(obj).forEach(([id, v]) => {
+        const el = document.getElementById(id);
+        if (el && typeof v === 'string') el.value = v;
+      });
+    } catch (_) {}
   }
 
-  function computeRecord(cfg) {
+  function readCompanyInfo() {
+    return {
+      clientCompany: document.getElementById('clientCompany').value.trim(),
+      clientContact: document.getElementById('clientContact').value.trim(),
+      quoteSubject: document.getElementById('quoteSubject').value.trim(),
+      quoteDate: document.getElementById('quoteDate').value.trim(),
+      quoteValid: document.getElementById('quoteValid').value.trim(),
+      myCompany: document.getElementById('myCompany').value.trim(),
+      myDeptContact: document.getElementById('myDeptContact').value.trim(),
+      myTel: document.getElementById('myTel').value.trim(),
+      invoiceRegNo: document.getElementById('invoiceRegNo').value.trim(),
+      quoteNote: document.getElementById('quoteNote').value.trim()
+    };
+  }
+
+  function computeRecord(cfg, workItems) {
     const burdenFactor = 1 + (cfg.burdenRate / 100);
     const driverHourly = (cfg.driverSalary * burdenFactor) / Math.max(1, cfg.driverHours);
     const regularHourly = (cfg.regularSalary * burdenFactor) / Math.max(1, cfg.regularHours);
@@ -463,35 +493,29 @@
     const surchargeFare = Math.round(baseFare * (surchargeRatePct / 100));
     const fuelDiff = Math.max(0, cfg.fuelPrice - cfg.fuelBasePrice);
     const fuelSurcharge = Math.round((cfg.distance / Math.max(0.1, cfg.fuelEfficiency)) * fuelDiff);
-    const workFare = Math.round(cfg.waitUnits * cfg.wait30Rate + cfg.workFee);
+    const waitFare = Math.round(cfg.waitUnits * cfg.wait30Rate);
+    const workFare = workItems.reduce((s, item) => s + Math.round(item.unitPrice * item.qty), 0);
     const laborCost = Math.round(activeHourly * cfg.driveTime);
 
     const billingExTax = Math.round(
-      baseFare + surchargeFare + fuelSurcharge + workFare + cfg.highway +
+      baseFare + surchargeFare + fuelSurcharge + waitFare + workFare + cfg.highway +
       (cfg.includeLaborInTotal === 'add' ? laborCost : 0)
     );
     const tax = Math.round(billingExTax * (cfg.taxRate / 100));
     const totalTax = billingExTax + tax;
 
     return {
-      ...cfg,
-      driverHourly,
-      regularHourly,
-      activeHourly,
-      baseFare,
-      surchargeRatePct,
-      surchargeFare,
-      fuelSurcharge,
-      workFare,
-      laborCost,
-      billingExTax,
-      tax,
-      totalTax
+      ...cfg, workItems, driverHourly, regularHourly, activeHourly,
+      baseFare, surchargeRatePct, surchargeFare, fuelSurcharge, waitFare, workFare,
+      laborCost, billingExTax, tax, totalTax
     };
   }
 
-  function readCurrentForm() {
-    return {
+  let latestResult = null;
+
+  function recalculateAll() {
+    const workItems = readWorkRows();
+    const cfg = {
       courseName: document.getElementById('courseName').value.trim() || '未設定コース',
       calcMode: document.getElementById('calcMode').value,
       vehicle: document.getElementById('vehicle').value,
@@ -499,8 +523,8 @@
       driveTime: Math.max(0, num('driveTime')),
       highway: Math.max(0, num('highway')),
       waitUnits: Math.max(0, num('waitUnits')),
-      workFee: Math.max(0, num('workFee')),
       staffType: document.getElementById('staffType').value,
+      includeLaborInTotal: document.getElementById('includeLaborInTotal').value,
       baseDistRate: Math.max(0, num('baseDistRate')),
       kmRate: Math.max(0, num('kmRate')),
       wait30Rate: Math.max(0, num('wait30Rate')),
@@ -515,7 +539,6 @@
       regularSalary: Math.max(0, num('regularSalary')),
       regularHours: Math.max(1, num('regularHours', 165)),
       burdenRate: Math.max(0, num('burdenRate')),
-      includeLaborInTotal: document.getElementById('includeLaborInTotal').value,
       optNight: document.getElementById('chkNight').checked,
       optHoliday: document.getElementById('chkHoliday').checked,
       optReefer: document.getElementById('chkReefer').checked,
@@ -525,17 +548,11 @@
       rateReefer: Math.max(0, num('rateReefer')),
       rateDanger: Math.max(0, num('rateDanger'))
     };
-  }
-
-  let latestResult = null;
-
-  function recalculateAll() {
-    const r = computeRecord(readCurrentForm());
+    const r = computeRecord(cfg, workItems);
     latestResult = r;
 
     document.getElementById('driverHourlyRef').value = yen(r.driverHourly) + '/h';
     document.getElementById('regularHourlyRef').value = yen(r.regularHourly) + '/h';
-
     document.getElementById('resTotalTax').textContent = yen(r.totalTax);
     document.getElementById('resSubTotal').textContent = yen(r.billingExTax);
     document.getElementById('resCourseName').textContent = r.courseName;
@@ -546,6 +563,7 @@
     document.getElementById('resBase').textContent = yen(r.baseFare);
     document.getElementById('resSurcharge').textContent = yen(r.surchargeFare);
     document.getElementById('resFuel').textContent = yen(r.fuelSurcharge);
+    document.getElementById('resWait').textContent = yen(r.waitFare);
     document.getElementById('resWork').textContent = yen(r.workFare);
     document.getElementById('resHighway').textContent = yen(r.highway);
     document.getElementById('resStaffLabel').textContent = r.staffType === 'regular' ? '正社員' : 'ドライバー';
@@ -555,32 +573,119 @@
     const denom = Math.max(1, r.billingExTax + (r.includeLaborInTotal === 'reference' ? r.laborCost : 0));
     document.getElementById('barBase').style.width = ((r.baseFare / denom) * 100).toFixed(1) + '%';
     document.getElementById('barSurcharge').style.width = ((r.surchargeFare / denom) * 100).toFixed(1) + '%';
-    document.getElementById('barFuelWork').style.width = (((r.fuelSurcharge + r.workFare) / denom) * 100).toFixed(1) + '%';
+    document.getElementById('barFuelWork').style.width = (((r.fuelSurcharge + r.workFare + r.waitFare) / denom) * 100).toFixed(1) + '%';
     document.getElementById('barHighway').style.width = ((r.highway / denom) * 100).toFixed(1) + '%';
     document.getElementById('barLabor').style.width = ((r.laborCost / denom) * 100).toFixed(1) + '%';
+    notify('ok', '再計算を反映しました。');
   }
 
-  function resetDefaults() {
-    location.reload();
+  function resetDefaults() { location.reload(); }
+
+  // 提出用Excel出力（SheetJS優先・不可時はレイアウト付きExcelXMLへフォールバック）
+  function buildProposalRows(r, company) {
+    const rows = [
+      [company.quoteSubject || '運送運賃・付帯作業御見積書', '', '', '', ''],
+      ['発行日', company.quoteDate, '', '自社名', company.myCompany],
+      ['有効期限', company.quoteValid, '', '担当/営業所', company.myDeptContact],
+      ['宛先', `${company.clientCompany} ${company.clientContact}`, '', '連絡先', company.myTel],
+      ['登録番号', company.invoiceRegNo, '', '対象コース', `${r.courseName}（${r.vehicle} / ${r.distance}km / ${r.driveTime}h）`],
+      ['', '', '', '', ''],
+      ['御見積金額（税込）', r.totalTax, '税抜合計', r.billingExTax, `消費税(${r.taxRate}%): ${r.tax}`],
+      ['', '', '', '', ''],
+      ['区分・項目', '内容・単価目安', '数量/単位', '金額(円)', '備考'],
+      ['基本運賃', r.calcMode === 'time' ? '時間制運賃' : '距離制運賃', 1, r.baseFare, ''],
+      ['割増料金', `割増率 ${r.surchargeRatePct}%`, 1, r.surchargeFare, '基本運賃へ適用'],
+      ['燃料サーチャージ', `軽油${r.fuelPrice}円 - 基準${r.fuelBasePrice}円`, `${r.distance}km`, r.fuelSurcharge, `燃費${r.fuelEfficiency}km/L`],
+      ['待機時間料', `30分単価 ${r.wait30Rate}円`, r.waitUnits, r.waitFare, '規定超過分'],
+      ['高速道路料金', '実費精算', 1, r.highway, '']
+    ];
+    r.workItems.forEach(w => {
+      rows.push([`付帯作業：${w.name}`, w.unitPrice, w.qty, w.subtotal, '個別設定']);
+    });
+    rows.push(['参考人件費', `${r.staffType === 'regular' ? '正社員' : 'ドライバー'}割り返し ${Math.round(r.activeHourly)}円/h`, `${r.driveTime}h`, r.laborCost, r.includeLaborInTotal === 'add' ? '請求加算済' : '参考表示']);
+    rows.push(['税抜小計', '', '', r.billingExTax, '']);
+    rows.push(['消費税', `${r.taxRate}%`, '', r.tax, '']);
+    rows.push(['合計（税込）', '', '', r.totalTax, '']);
+    rows.push(['備考', company.quoteNote, '', '', '']);
+    return rows;
+  }
+
+  function exportExcelWorkbook(results) {
+    const company = readCompanyInfo();
+    if (typeof XLSX !== 'undefined') {
+      try {
+        const wb = XLSX.utils.book_new();
+        const summary = [
+          ['No', 'コース名', '相手先', '距離(km)', '時間(h)', '基本運賃', '割増', '燃料SC', '待機料', '付帯作業計', '高速代', '参考人件費', '税抜合計', '税込合計']
+        ];
+        results.forEach((r, idx) => {
+          summary.push([
+            idx + 1, r.courseName, company.clientCompany, r.distance, r.driveTime,
+            r.baseFare, r.surchargeFare, r.fuelSurcharge, r.waitFare, r.workFare,
+            r.highway, r.laborCost, r.billingExTax, r.totalTax
+          ]);
+          const ws = XLSX.utils.aoa_to_sheet(buildProposalRows(r, company));
+          ws['!cols'] = [{ wch: 28 }, { wch: 26 }, { wch: 14 }, { wch: 14 }, { wch: 26 }];
+          const sheetName = `${idx + 1}_${r.courseName}`.replace(/[\\/?*[\]:]/g, '_').slice(0, 30);
+          XLSX.utils.book_append_sheet(wb, ws, sheetName);
+        });
+        const wsSum = XLSX.utils.aoa_to_sheet(summary);
+        XLSX.utils.book_prepend_sheet(wb, wsSum, '一覧サマリー');
+        XLSX.writeFile(wb, results.length === 1 ? `${results[0].courseName}_試算表.xlsx` : '配送コース別_提出用試算表.xlsx');
+        notify('ok', `Excel（.xlsx）を出力しました（${results.length}コース）。`);
+        return;
+      } catch (e) {
+        notify('warn', 'xlsx出力で問題が発生したため、提出用Excel形式(.xls)で出力します。');
+      }
+    }
+    // フォールバック：HTMLテーブル形式のExcel（.xls）
+    const sheetsHtml = results.map(r => {
+      const rows = buildProposalRows(r, company);
+      const trs = rows.map((row, i) => {
+        const bg = i === 0 ? '#1e3a8a' : (i === 8 ? '#e2e8f0' : (i >= rows.length - 4 && i < rows.length - 1 ? '#f8fafc' : '#ffffff'));
+        const color = i === 0 ? '#ffffff' : '#0f172a';
+        const tds = row.map((cell, cIdx) => {
+          const align = (typeof cell === 'number' || cIdx === 3) ? 'right' : 'left';
+          return `<td style="border:1px solid #94a3b8;padding:6px;background:${bg};color:${color};text-align:${align};">${escapeHtml(cell ?? '')}</td>`;
+        }).join('');
+        return `<tr>${tds}</tr>`;
+      }).join('');
+      return `<table>${trs}</table><br><br>`;
+    }).join('');
+    const xml = `<html><head><meta charset="UTF-8"></head><body>${sheetsHtml}</body></html>`;
+    const blob = new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '運賃試算表_提出用.xls';
+    a.click();
+    notify('ok', '提出用Excel（.xls）を出力しました。');
+  }
+
+  function exportSingleExcel() {
+    recalculateAll();
+    exportExcelWorkbook([latestResult]);
   }
 
   const CSV_HEADERS = [
-    'courseName','calcMode','vehicle','distance','driveTime','highway','waitUnits','workFee',
-    'staffType','baseDistRate','kmRate','wait30Rate','baseTimeRate','hrRate','fuelEfficiency',
-    'fuelPrice','fuelBasePrice','taxRate','driverSalary','driverHours','regularSalary','regularHours',
-    'burdenRate','includeLaborInTotal','optNight','optHoliday','optReefer','optDanger',
-    'rateNight','rateHoliday','rateReefer','rateDanger'
+    'courseName','calcMode','vehicle','distance','driveTime','highway','waitUnits','staffType',
+    'baseDistRate','kmRate','wait30Rate','baseTimeRate','hrRate','fuelEfficiency','fuelPrice','fuelBasePrice',
+    'taxRate','driverSalary','driverHours','regularSalary','regularHours','burdenRate','includeLaborInTotal',
+    'optNight','optHoliday','optReefer','optDanger','rateNight','rateHoliday','rateReefer','rateDanger','workItemsJson'
   ];
 
   function downloadCsvTemplate() {
-    const sampleRows = [
-      ['関東Aコース(4t)','distance','4t',120,5,4500,1,2000,'driver',20000,220,1900,24000,5200,5.5,164.6,120,10,360000,200,320000,165,15,'reference',1,0,0,0,30,20,20,30],
-      ['関西Bコース(10t)','distance','10t',480,10,16800,2,4000,'driver',30000,290,2400,34000,6800,3.8,164.6,120,10,410000,210,320000,165,15,'reference',1,1,0,0,30,20,20,30],
-      ['市内貸切C(2t)','time','2t',45,6,1200,0,1500,'regular',14000,180,1600,18000,4200,8.5,164.6,120,10,360000,200,320000,165,15,'add',0,0,1,0,30,20,20,30]
+    const sampleWorks = JSON.stringify([
+      { name: '手積み作業', unitPrice: 500, qty: 1 },
+      { name: 'パレット回収作業', unitPrice: 500, qty: 2 }
+    ]).replace(/"/g, '""');
+    const row = [
+      '関東Aコース(4t)','distance','4t',120,5,4500,1,'driver',
+      20000,220,1900,24000,5200,5.5,164.6,120,
+      10,360000,200,320000,165,15,'reference',
+      1,0,0,0,30,20,20,30,`"${sampleWorks}"`
     ];
-    const lines = [CSV_HEADERS.join(','), ...sampleRows.map(r => r.join(','))];
     const bom = '\uFEFF';
-    const blob = new Blob([bom + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([bom + CSV_HEADERS.join(',') + '\n' + row.join(',')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = '配送コース一括試算フォーマット.csv';
@@ -588,21 +693,16 @@
   }
 
   function parseCsvLine(line) {
-    const out = [];
-    let cur = '';
-    let inQuotes = false;
+    const out = []; let cur = ''; let q = false;
     for (let i = 0; i < line.length; i++) {
       const ch = line[i];
-      if (ch === '"') { inQuotes = !inQuotes; continue; }
-      if (ch === ',' && !inQuotes) { out.push(cur.trim()); cur = ''; continue; }
-      cur += ch;
+      if (ch === '"') {
+        if (q && line[i + 1] === '"') { cur += '"'; i++; } else { q = !q; }
+      } else if (ch === ',' && !q) { out.push(cur.trim()); cur = ''; }
+      else { cur += ch; }
     }
     out.push(cur.trim());
     return out;
-  }
-
-  function toBool(v) {
-    return ['1', 'true', 'yes', 'y', 'on'].includes(String(v || '').toLowerCase());
   }
 
   function handleCsvUpload(ev) {
@@ -611,118 +711,66 @@
     const reader = new FileReader();
     reader.onload = () => {
       const text = String(reader.result || '').replace(/^\uFEFF/, '');
-      const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
-      if (lines.length < 2) {
-        showMsg('warnMsg', 'CSVにデータ行がありません。');
-        return;
-      }
+      const lines = text.split(/\r?\n/).filter(l => l.trim());
+      if (lines.length < 2) return notify('warn', 'CSVにデータ行がありません。');
       const headers = parseCsvLine(lines[0]);
       const results = [];
       for (let i = 1; i < lines.length; i++) {
         const cols = parseCsvLine(lines[i]);
-        const row = {};
-        headers.forEach((h, idx) => { row[h] = cols[idx] ?? ''; });
+        const r = {};
+        headers.forEach((h, idx) => r[h] = cols[idx] ?? '');
+        let works = [];
+        try {
+          if (r.workItemsJson) works = JSON.parse(r.workItemsJson);
+        } catch (_) {}
+        if (!Array.isArray(works) || works.length === 0) {
+          works = [{ name: '手積み作業', unitPrice: 500, qty: 1 }];
+        }
         const cfg = {
-          courseName: row.courseName || `コース${i}`,
-          calcMode: row.calcMode === 'time' ? 'time' : 'distance',
-          vehicle: row.vehicle || '4t',
-          distance: parseFloat(row.distance) || 0,
-          driveTime: parseFloat(row.driveTime) || 0,
-          highway: parseFloat(row.highway) || 0,
-          waitUnits: parseFloat(row.waitUnits) || 0,
-          workFee: parseFloat(row.workFee) || 0,
-          staffType: row.staffType === 'regular' ? 'regular' : 'driver',
-          baseDistRate: parseFloat(row.baseDistRate) || 20000,
-          kmRate: parseFloat(row.kmRate) || 220,
-          wait30Rate: parseFloat(row.wait30Rate) || 1900,
-          baseTimeRate: parseFloat(row.baseTimeRate) || 24000,
-          hrRate: parseFloat(row.hrRate) || 5200,
-          fuelEfficiency: parseFloat(row.fuelEfficiency) || 5.5,
-          fuelPrice: parseFloat(row.fuelPrice) || 164.6,
-          fuelBasePrice: parseFloat(row.fuelBasePrice) || 120,
-          taxRate: parseFloat(row.taxRate) || 10,
-          driverSalary: parseFloat(row.driverSalary) || 360000,
-          driverHours: parseFloat(row.driverHours) || 200,
-          regularSalary: parseFloat(row.regularSalary) || 320000,
-          regularHours: parseFloat(row.regularHours) || 165,
-          burdenRate: parseFloat(row.burdenRate) || 15,
-          includeLaborInTotal: row.includeLaborInTotal === 'add' ? 'add' : 'reference',
-          optNight: toBool(row.optNight),
-          optHoliday: toBool(row.optHoliday),
-          optReefer: toBool(row.optReefer),
-          optDanger: toBool(row.optDanger),
-          rateNight: parseFloat(row.rateNight) || 30,
-          rateHoliday: parseFloat(row.rateHoliday) || 20,
-          rateReefer: parseFloat(row.rateReefer) || 20,
-          rateDanger: parseFloat(row.rateDanger) || 30
+          courseName: r.courseName || `コース${i}`,
+          calcMode: r.calcMode === 'time' ? 'time' : 'distance',
+          vehicle: r.vehicle || '4t',
+          distance: parseFloat(r.distance) || 0,
+          driveTime: parseFloat(r.driveTime) || 0,
+          highway: parseFloat(r.highway) || 0,
+          waitUnits: parseFloat(r.waitUnits) || 0,
+          staffType: r.staffType === 'regular' ? 'regular' : 'driver',
+          baseDistRate: parseFloat(r.baseDistRate) || 20000,
+          kmRate: parseFloat(r.kmRate) || 220,
+          wait30Rate: parseFloat(r.wait30Rate) || 1900,
+          baseTimeRate: parseFloat(r.baseTimeRate) || 24000,
+          hrRate: parseFloat(r.hrRate) || 5200,
+          fuelEfficiency: parseFloat(r.fuelEfficiency) || 5.5,
+          fuelPrice: parseFloat(r.fuelPrice) || 164.6,
+          fuelBasePrice: parseFloat(r.fuelBasePrice) || 120,
+          taxRate: parseFloat(r.taxRate) || 10,
+          driverSalary: parseFloat(r.driverSalary) || 360000,
+          driverHours: parseFloat(r.driverHours) || 200,
+          regularSalary: parseFloat(r.regularSalary) || 320000,
+          regularHours: parseFloat(r.regularHours) || 165,
+          burdenRate: parseFloat(r.burdenRate) || 15,
+          includeLaborInTotal: r.includeLaborInTotal === 'add' ? 'add' : 'reference',
+          optNight: ['1','true','yes'].includes(String(r.optNight).toLowerCase()),
+          optHoliday: ['1','true','yes'].includes(String(r.optHoliday).toLowerCase()),
+          optReefer: ['1','true','yes'].includes(String(r.optReefer).toLowerCase()),
+          optDanger: ['1','true','yes'].includes(String(r.optDanger).toLowerCase()),
+          rateNight: parseFloat(r.rateNight) || 30,
+          rateHoliday: parseFloat(r.rateHoliday) || 20,
+          rateReefer: parseFloat(r.rateReefer) || 20,
+          rateDanger: parseFloat(r.rateDanger) || 30
         };
-        results.push(computeRecord(cfg));
+        results.push(computeRecord(cfg, works));
       }
-      exportBatchExcel(results);
-      document.getElementById('batchSummary').textContent =
-        `${results.length} コース分の試算表Excelを出力しました。`;
+      exportExcelWorkbook(results);
+      document.getElementById('batchSummary').textContent = `${results.length} コース分の提出用Excelを出力しました。`;
     };
     reader.readAsText(file, 'UTF-8');
   }
 
-  function sanitizeSheetName(name, idx) {
-    const clean = String(name || `Course${idx + 1}`)
-      .replace(/[\\/?*[\]:]/g, '_')
-      .slice(0, 28);
-    return `${idx + 1}_${clean}`;
-  }
-
-  function buildCourseSheetData(r) {
-    return [
-      ['配送コース試算表', r.courseName],
-      ['計算方式', r.calcMode === 'time' ? '時間制' : '距離制'],
-      ['車格', r.vehicle],
-      ['走行距離(km)', r.distance],
-      ['拘束・稼働時間(h)', r.driveTime],
-      ['参考時給(円/h)', Math.round(r.activeHourly)],
-      [],
-      ['項目', '金額(円)'],
-      ['基本運賃', r.baseFare],
-      ['割増料金', r.surchargeFare],
-      ['燃料サーチャージ', r.fuelSurcharge],
-      ['待機・付帯作業料', r.workFare],
-      ['高速道路料金', r.highway],
-      ['参考人件費', r.laborCost],
-      ['税抜合計(反映基準)', r.billingExTax],
-      ['消費税', r.tax],
-      ['税込合計', r.totalTax]
-    ];
-  }
-
-  function exportBatchExcel(results) {
-    if (typeof XLSX === 'undefined') {
-      showMsg('warnMsg', 'Excel出力ライブラリ（SheetJS）が読み込めませんでした。');
-      return;
-    }
-    const wb = XLSX.utils.book_new();
-    const summaryRows = [
-      ['No', 'コース名', '方式', '車格', '距離(km)', '時間(h)', '基本運賃', '割増', '燃料SC', '待機作業', '高速代', '参考人件費', '税抜合計', '税込合計']
-    ];
-    results.forEach((r, i) => {
-      summaryRows.push([
-        i + 1, r.courseName, r.calcMode, r.vehicle, r.distance, r.driveTime,
-        r.baseFare, r.surchargeFare, r.fuelSurcharge, r.workFare, r.highway,
-        r.laborCost, r.billingExTax, r.totalTax
-      ]);
-      const wsCourse = XLSX.utils.aoa_to_sheet(buildCourseSheetData(r));
-      XLSX.utils.book_append_sheet(wb, wsCourse, sanitizeSheetName(r.courseName, i));
-    });
-    const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
-    XLSX.utils.book_prepend_sheet(wb, wsSummary, '一覧サマリー');
-    XLSX.writeFile(wb, '配送コース別_運賃試算表.xlsx');
-  }
-
-  function exportSingleExcel() {
-    if (!latestResult) recalculateAll();
-    exportBatchExcel([latestResult]);
-  }
-
-  // 初回表示のみ計算
+  // 初期表示
+  loadCompanyInfo();
+  addWorkRow('手積み作業', 500, 1);
+  addWorkRow('パレット回収作業', 500, 1);
   recalculateAll();
 </script>
 </body>
