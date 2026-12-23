@@ -9,15 +9,15 @@
     --primary: #1d4ed8;
     --primary-dark: #1e40af;
     --success: #047857;
-    --bg: #e8eef5;
+    --bg: #cbd8e6;
     --card: #ffffff;
     --text: #0f172a;
-    --muted: #64748b;
-    --border: #cbd5e1;
-    --mode-dist-bg: #e8eef5;
-    --mode-dist-card: #f5f8fc;
-    --mode-time-bg: #efede4;
-    --mode-time-card: #faf9f4;
+    --muted: #475569;
+    --border: #94a3b8;
+    --mode-dist-bg: #cbd8e6;
+    --mode-dist-card: #dfe9f3;
+    --mode-time-bg: #d8d2c2;
+    --mode-time-card: #eae5d8;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -40,18 +40,19 @@
   .card {
     background: var(--card); border: 1px solid var(--border);
     border-radius: 12px; padding: 16px; margin-bottom: 14px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
     transition: background-color 0.25s ease;
   }
-  .card.mode-distance { background: var(--mode-dist-card); }
-  .card.mode-time { background: var(--mode-time-card); }
+  .card.mode-distance { background: var(--mode-dist-card); border-color: #64748b; }
+  .card.mode-time { background: var(--mode-time-card); border-color: #78716c; }
   .mode-pill {
-    font-size: 0.74rem; padding: 2px 8px; border-radius: 999px;
-    border: 1px solid #94a3b8; background: #fff; color: #334155; font-weight: 700;
+    font-size: 0.74rem; padding: 2px 9px; border-radius: 999px;
+    border: 1px solid #475569; background: #1e293b; color: #fff; font-weight: 700;
   }
+  body.theme-time .mode-pill { background: #57534e; border-color: #44403c; }
   .section-title {
     font-size: 0.94rem; font-weight: 700; margin-bottom: 10px;
-    padding-bottom: 6px; border-bottom: 2px solid #e2e8f0;
+    padding-bottom: 6px; border-bottom: 2px solid rgba(15,23,42,0.12);
     display: flex; justify-content: space-between; align-items: center; gap: 8px;
   }
   .form-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
@@ -72,7 +73,7 @@
     font-size: 0.76rem; line-height: 1.45;
   }
   input[type="number"], input[type="text"], select {
-    width: 100%; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 0.88rem; background: #fff;
+    width: 100%; padding: 7px 9px; border: 1px solid #94a3b8; border-radius: 7px; font-size: 0.88rem; background: #fff;
   }
   .hint { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
   .btn {
@@ -89,13 +90,13 @@
   .work-toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
   .work-toolbar select { flex: 1; min-width: 240px; }
   .work-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; background: #fff; }
-  .work-table th, .work-table td { border: 1px solid #e2e8f0; padding: 6px; text-align: left; }
+  .work-table th, .work-table td { border: 1px solid #cbd5e1; padding: 6px; text-align: left; }
   .work-table th { background: #f8fafc; font-weight: 700; }
   .work-table input[type="number"], .work-table input[type="text"] { padding: 5px 6px; font-size: 0.82rem; }
   .checkbox-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
   .check-item {
     display: flex; align-items: center; gap: 6px; padding: 7px 9px;
-    border: 1px solid #e2e8f0; border-radius: 7px; background: #f8fafc; font-size: 0.82rem;
+    border: 1px solid #cbd5e1; border-radius: 7px; background: #f8fafc; font-size: 0.82rem;
   }
   .inline-check {
     display: flex; align-items: center; gap: 6px; margin-top: 6px;
@@ -109,13 +110,13 @@
   }
   .total-yen { font-size: 1.85rem; font-weight: 800; }
   .kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-  .kpi { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px; text-align: center; }
+  .kpi { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 7px; text-align: center; }
   .kpi .v { font-size: 0.95rem; font-weight: 700; }
   .kpi .l { font-size: 0.69rem; color: var(--muted); }
   .breakdown { list-style: none; margin-bottom: 12px; }
   .breakdown li {
     display: flex; justify-content: space-between; padding: 6px 0;
-    border-bottom: 1px dashed #e2e8f0; font-size: 0.84rem;
+    border-bottom: 1px dashed #cbd5e1; font-size: 0.84rem;
   }
   .breakdown li.strong { border-top: 2px solid var(--text); border-bottom: none; font-weight: 700; padding-top: 8px; }
   .bar-track { display: flex; height: 11px; border-radius: 6px; overflow: hidden; background: #e2e8f0; margin-bottom: 6px; }
@@ -145,7 +146,7 @@
         <div class="section-title">0. 自社・相手先（荷主）情報（Excel 1〜6行目へ反映）</div>
         <div class="form-row-2">
           <div><label for="clientCompany">相手先 会社名</label><input type="text" id="clientCompany" value="株式会社〇〇商事"></div>
-          <div><label for="clientContact">相手先 部署・担当者</label><input type="text" id="clientContact" value="物流管理部 ○○ 様"></div>
+          <div><label for="clientContact">相手先 部署・担当者</label><input type="text" id="clientContact" value="物流管理部 山田 様"></div>
         </div>
         <div class="form-row-3">
           <div><label for="quoteSubject">件名</label><input type="text" id="quoteSubject" value="定期配送運賃および付帯作業御見積書"></div>
@@ -154,8 +155,8 @@
         </div>
         <div class="form-row-3">
           <div><label for="myCompany">自社 会社名</label><input type="text" id="myCompany" value="○○株式会社"></div>
-          <div><label for="myDeptContact">自社 営業所・担当者</label><input type="text" id="myDeptContact" value="○○営業所、○○"></div>
-          <div><label for="myTel">自社 連絡先（TEL/住所）</label><input type="text" id="myTel" value="000-000-0000 / 東京都江東区"></div>
+          <div><label for="myDeptContact">自社 営業所・担当者</label><input type="text" id="myDeptContact" value="○○営業所 ○○"></div>
+          <div><label for="myTel">自社 連絡先（TEL/住所）</label><input type="text" id="myTel" value="048-000-0000 / 東京都江東区"></div>
         </div>
         <div class="form-row-2">
           <div><label for="invoiceRegNo">適格請求書発行事業者番号（任意）</label><input type="text" id="invoiceRegNo" value="T0000000000000"></div>
