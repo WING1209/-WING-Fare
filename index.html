@@ -421,6 +421,7 @@
           <select id="courseSelect" onchange="selectCourse(Number(this.value))"></select>
           <button type="button" class="btn btn-primary btn-sm" style="margin-top:6px;" onclick="applyScreenSettingsToBatch()">この設定を全コースに反映</button>
         </div>
+        <label class="check-item" style="margin-bottom:10px;font-weight:700;"><input type="checkbox" id="includeHighway" checked onchange="toggleHighway()"> 高速代を含める</label>
         <div class="summary-box">
           <div style="font-size:0.78rem;opacity:0.85;">試算合計（税込）</div>
           <div class="total-yen" id="resTotalTax">¥0</div>
@@ -710,10 +711,11 @@
     const waitFare = Math.round(cfg.waitUnits * cfg.wait30Rate);
     const workFare = workItems.reduce((s, w) => s + Math.round(w.unitPrice * w.qty), 0);
     const laborCost = Math.round(activeHourly * cfg.driveTime);
-    const billingExTax = Math.round(baseFare + surchargeFare + fuelSurcharge + waitFare + workFare + cfg.highway + (cfg.includeLaborInTotal === 'add' ? laborCost : 0));
+    const highwayCharge = document.getElementById('includeHighway').checked ? cfg.highway : 0;
+    const billingExTax = Math.round(baseFare + surchargeFare + fuelSurcharge + waitFare + workFare + highwayCharge + (cfg.includeLaborInTotal === 'add' ? laborCost : 0));
     const tax = Math.round(billingExTax * (cfg.taxRate / 100));
     const totalTax = billingExTax + tax;
-    return { ...cfg, hrRate: effectiveHrRate, workItems, driverHourly, regularHourly, activeHourly, baseFare, surchargeRatePct, surchargeFare, fuelSurcharge, waitFare, workFare, laborCost, billingExTax, tax, totalTax };
+    return { ...cfg, highwayCharge, hrRate: effectiveHrRate, workItems, driverHourly, regularHourly, activeHourly, baseFare, surchargeRatePct, surchargeFare, fuelSurcharge, waitFare, workFare, laborCost, billingExTax, tax, totalTax };
   }
 
   function recalculateAll() {
@@ -769,7 +771,7 @@
     document.getElementById('resFuel').textContent = yen(r.fuelSurcharge);
     document.getElementById('resWait').textContent = yen(r.waitFare);
     document.getElementById('resWork').textContent = yen(r.workFare);
-    document.getElementById('resHighway').textContent = yen(r.highway);
+    document.getElementById('resHighway').textContent = document.getElementById('includeHighway').checked ? yen(r.highwayCharge) : '含まない';
     document.getElementById('resStaffLabel').textContent = r.staffType === 'regular' ? '正社員' : 'ドライバー';
     document.getElementById('resLabor').textContent = yen(r.laborCost);
     document.getElementById('resTax').textContent = yen(r.tax);
@@ -777,7 +779,7 @@
     document.getElementById('barBase').style.width = ((r.baseFare / denom) * 100).toFixed(1) + '%';
     document.getElementById('barSurcharge').style.width = ((r.surchargeFare / denom) * 100).toFixed(1) + '%';
     document.getElementById('barFuelWork').style.width = (((r.fuelSurcharge + r.workFare + r.waitFare) / denom) * 100).toFixed(1) + '%';
-    document.getElementById('barHighway').style.width = ((r.highway / denom) * 100).toFixed(1) + '%';
+    document.getElementById('barHighway').style.width = ((r.highwayCharge / denom) * 100).toFixed(1) + '%';
     document.getElementById('barLabor').style.width = ((r.laborCost / denom) * 100).toFixed(1) + '%';
   }
   function resetDefaults() { location.reload(); }
@@ -797,7 +799,7 @@
     listEl.innerHTML = '<table><thead><tr><th>コース名</th><th>車格</th><th>距離km</th><th>時間h</th><th>高速代</th><th>税込</th></tr></thead><tbody>' +
       batchCourses.map((r, i) => `<tr class="${i === selectedIndex ? 'selected' : ''}" onclick="selectCourse(${i})">
         <td><button type="button" class="course-link">${esc(r.courseName)}</button></td><td>${esc(r.vehicle)}</td>
-        <td>${r.distance}</td><td>${r.driveTime}</td><td>${yen(r.highway)}</td><td>${yen(r.totalTax)}</td></tr>`).join('') + '</tbody></table>';
+        <td>${r.distance}</td><td>${r.driveTime}</td><td>${document.getElementById('includeHighway').checked ? yen(r.highway) : '含まない'}</td><td>${yen(r.totalTax)}</td></tr>`).join('') + '</tbody></table>';
     renderCourseSelect();
   }
 
@@ -993,7 +995,7 @@
     ws.getRow(6).height = 24;
 
     ws.mergeCells('A7:E7');
-    ws.getCell('A7').value = `備考：${c.quoteNote}`;
+    ws.getCell('A7').value = `備考：${c.quoteNote}${document.getElementById('includeHighway').checked ? '' : '（本見積金額に高速代は含みません）'}`;
     ws.getCell('A7').font = { name: 'Yu Gothic UI', size: 9, bold: true };
     ws.getCell('A7').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
     ws.getRow(7).height = 20;
@@ -1008,6 +1010,7 @@
     }
 
     let rowNum = 8;
+    const withHighway = document.getElementById('includeHighway').checked;
     // 改ページ計算（単位はpt）。A4縦の本文高さから余白と1〜7行目を引いた値
     const perPage = results.length > 1 ? Number(document.getElementById('perPage').value) || 1 : 1;
     const dense = perPage === 4; // 4コース時は上下余白と行を詰める
@@ -1015,7 +1018,7 @@
     const PAGE_BODY = dense ? 630 : 610, GAP = dense ? 6 : 8;
     const compact = perPage === 3;
     const titleH = dense ? 15 : compact ? 18 : 22, headH = dense ? 13 : compact ? 16 : 20;
-    const lineCount = (r) => 9 + r.workItems.length; // 明細と合計の行数
+    const lineCount = (r) => (withHighway ? 9 : 8) + r.workItems.length; // 明細と合計の行数
     const maxLines = results.reduce((m, r) => Math.max(m, lineCount(r)), 0);
     const fitH = ((PAGE_BODY - GAP * (perPage - 1)) / perPage - titleH - headH) / maxLines;
     const rowH = Math.min(19, Math.max(dense ? 10.5 : 12.5, Math.floor(fitH * 4) / 4));
@@ -1084,7 +1087,7 @@
       addDetailRow('割増料金', `+${r.surchargeRatePct}%`, 1, r.surchargeFare, '基本運賃へ適用');
       addDetailRow('燃料サーチャージ', `軽油${r.fuelPrice}-基準${r.fuelBasePrice}`, `${r.distance}km`, r.fuelSurcharge, `燃費${r.fuelEfficiency}km/L`);
       addDetailRow('待機時間料', `30分単価 ${r.wait30Rate}円`, r.waitUnits, r.waitFare, '規定超過分');
-      addDetailRow('高速道路料金', '実費', 1, r.highway, '');
+      if (withHighway) addDetailRow('高速道路料金', '実費', 1, r.highway, '');
       r.workItems.forEach(w => {
         addDetailRow(`付帯作業：${w.name}`, `${w.unitPrice}円`, w.qty, w.subtotal, '個別設定');
       });
@@ -1290,6 +1293,14 @@
     reader.readAsArrayBuffer(file);
   }
 
+  function toggleHighway() {
+    try { localStorage.setItem('wing_fare_highway', document.getElementById('includeHighway').checked ? '1' : '0'); } catch (_) {}
+    batchCourses = batchCourses.map(r => computeRecord(r, r.workItems));
+    recalculateAll();
+    renderBatchSummary();
+    saveCourses();
+  }
+
   // ===== コース選択・保存・シミュレーション連携 =====
   const TRANSFER_KEY = 'wing_fare_transfer_v1';
   const COURSES_KEY = 'wing_fare_courses_v1';
@@ -1394,6 +1405,7 @@
 
   loadCustomVehicles();
   loadCompanyInfo();
+  try { document.getElementById('includeHighway').checked = localStorage.getItem('wing_fare_highway') !== '0'; } catch (_) {}
   try {
     const saved = localStorage.getItem('wing_fare_per_page');
     if (['1', '2', '3', '4'].includes(saved)) document.getElementById('perPage').value = saved;
