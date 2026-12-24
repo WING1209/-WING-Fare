@@ -400,6 +400,7 @@
             <option value="1">1ページに1コース</option>
             <option value="2">1ページに2コース</option>
             <option value="3" selected>1ページに3コース</option>
+            <option value="4">1ページに4コース</option>
           </select>
         </div>
         <div class="btn-row">
@@ -1008,15 +1009,17 @@
 
     let rowNum = 8;
     // 改ページ計算（単位はpt）。A4縦の本文高さから余白と1〜7行目を引いた値
-    const PAGE_BODY = 610, GAP = 8;
     const perPage = results.length > 1 ? Number(document.getElementById('perPage').value) || 1 : 1;
+    const dense = perPage === 4; // 4コース時は上下余白と行を詰める
+    if (dense) Object.assign(ws.pageSetup.margins, { top: 0.3, bottom: 0.3 });
+    const PAGE_BODY = dense ? 630 : 610, GAP = dense ? 6 : 8;
     const compact = perPage === 3;
-    const titleH = compact ? 18 : 22, headH = compact ? 16 : 20;
+    const titleH = dense ? 15 : compact ? 18 : 22, headH = dense ? 13 : compact ? 16 : 20;
     const lineCount = (r) => 9 + r.workItems.length; // 明細と合計の行数
     const maxLines = results.reduce((m, r) => Math.max(m, lineCount(r)), 0);
     const fitH = ((PAGE_BODY - GAP * (perPage - 1)) / perPage - titleH - headH) / maxLines;
-    const rowH = Math.min(19, Math.max(12.5, Math.floor(fitH * 4) / 4));
-    const fontSize = rowH < 15 ? 9 : 9.5;
+    const rowH = Math.min(19, Math.max(dense ? 10.5 : 12.5, Math.floor(fitH * 4) / 4));
+    const fontSize = rowH < 12.5 ? 8 : rowH < 15 ? 9 : 9.5;
     let pageCount = 0, pageUsed = 0;
     const exTaxRefs = [];
     const taxRefs = [];
@@ -1036,7 +1039,7 @@
       ws.mergeCells(`A${rowNum}:E${rowNum}`);
       const titleCell = ws.getCell(`A${rowNum}`);
       titleCell.value = `コース ${idx + 1}：${r.courseName}（${r.vehicle} / ${r.calcMode === 'time' ? '時間制' : '距離制'} / ${r.distance}km / ${r.driveTime}h）`;
-      titleCell.font = { name: 'Yu Gothic UI', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      titleCell.font = { name: 'Yu Gothic UI', size: dense ? 9 : 10, bold: true, color: { argb: 'FFFFFFFF' } };
       titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
       ws.getRow(rowNum).height = titleH;
       rowNum++;
@@ -1046,7 +1049,7 @@
       headers.forEach((h, i) => {
         const cell = hRow.getCell(i + 1);
         cell.value = h;
-        cell.font = { name: 'Yu Gothic UI', size: 9.5, bold: true };
+        cell.font = { name: 'Yu Gothic UI', size: fontSize, bold: true };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
         cell.border = thinBorder;
         cell.alignment = { horizontal: i >= 2 && i <= 3 ? 'right' : 'left', vertical: 'middle' };
@@ -1393,7 +1396,7 @@
   loadCompanyInfo();
   try {
     const saved = localStorage.getItem('wing_fare_per_page');
-    if (['1', '2', '3'].includes(saved)) document.getElementById('perPage').value = saved;
+    if (['1', '2', '3', '4'].includes(saved)) document.getElementById('perPage').value = saved;
   } catch (_) {}
   addWorkRow('手積み作業', 500, 1);
   addWorkRow('パレット回収作業', 500, 1);
