@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>運送運賃・原価シミュレーター（A4縦型・人件費連動・計算方式色分け）</title>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <style>
   :root {
     --primary: #1d4ed8;
@@ -415,6 +416,7 @@
   const yen = (n) => '¥' + Math.round(n || 0).toLocaleString('ja-JP');
   const num = (id, fb = 0) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const safeFileName = (s) => String(s ?? '試算表').replace(/[\\/:*?"<>|]/g, '_').trim() || '試算表';
 
   let isSyncing = false;
 
@@ -637,98 +639,196 @@
   }
   function resetDefaults() { location.reload(); }
 
-  function exportProposalExcelA4(results) {
+  async function exportProposalExcelA4(results) {
+    if (typeof ExcelJS === 'undefined') {
+      notify('warn', 'ExcelJSの読み込みに失敗しました。ネットワーク接続または広告ブロックを確認してください。');
+      return;
+    }
+
     const c = readCompanyInfo();
     const grandExTax = results.reduce((s, r) => s + r.billingExTax, 0);
     const grandTax = results.reduce((s, r) => s + r.tax, 0);
     const grandTotal = results.reduce((s, r) => s + r.totalTax, 0);
+    const fileBase = results.length === 1
+      ? `${safeFileName(results[0].courseName)}_試算表_A4縦`
+      : '運賃試算表_提出用_A4縦';
 
-    const headerRowsHtml = `
-      <tr style="height:28pt;"><td colspan="5" style="background:#1e3a8a;color:#ffffff;font-size:14pt;font-weight:bold;padding:6px 8px;border:1px solid #0f172a;">${esc(c.quoteSubject || '運送運賃・付帯作業御見積書')}</td></tr>
-      <tr style="height:18pt;"><td colspan="2" style="font-size:10.5pt;font-weight:bold;border-bottom:1.5px solid #1e3a8a;padding:3px 6px;">${esc(c.clientCompany)} ${esc(c.clientContact)}</td><td style="background:#f1f5f9;font-weight:bold;border:1px solid #94a3b8;padding:3px 6px;">発行日 / 有効期限</td><td colspan="2" style="border:1px solid #94a3b8;padding:3px 6px;">${esc(c.quoteDate)} / ${esc(c.quoteValid)}</td></tr>
-      <tr style="height:18pt;"><td style="background:#f1f5f9;font-weight:bold;border:1px solid #94a3b8;padding:3px 6px;">自社名</td><td style="border:1px solid #94a3b8;padding:3px 6px;">${esc(c.myCompany)}</td><td style="background:#f1f5f9;font-weight:bold;border:1px solid #94a3b8;padding:3px 6px;">担当・営業所</td><td colspan="2" style="border:1px solid #94a3b8;padding:3px 6px;">${esc(c.myDeptContact)}</td></tr>
-      <tr style="height:18pt;"><td style="background:#f1f5f9;font-weight:bold;border:1px solid #94a3b8;padding:3px 6px;">連絡先</td><td style="border:1px solid #94a3b8;padding:3px 6px;">${esc(c.myTel)}</td><td style="background:#f1f5f9;font-weight:bold;border:1px solid #94a3b8;padding:3px 6px;">登録番号</td><td colspan="2" style="border:1px solid #94a3b8;padding:3px 6px;">${esc(c.invoiceRegNo)}</td></tr>
-      <tr style="height:22pt;"><td style="background:#eff6ff;font-weight:bold;border:1px solid #94a3b8;padding:4px 6px;">御見積合計（税込）</td><td style="background:#eff6ff;font-weight:bold;font-size:12pt;text-align:right;border:1px solid #94a3b8;padding:4px 6px;">${yen(grandTotal)}</td><td style="background:#f8fafc;font-weight:bold;border:1px solid #94a3b8;padding:4px 6px;">税抜 / 消費税</td><td colspan="2" style="background:#f8fafc;text-align:right;border:1px solid #94a3b8;padding:4px 6px;">税抜 ${yen(grandExTax)}（税 ${yen(grandTax)}）</td></tr>
-      <tr style="height:18pt;"><td colspan="5" style="background:#e2e8f0;font-weight:bold;font-size:9pt;border:1px solid #64748b;padding:3px 6px;">備考：${esc(c.quoteNote)}</td></tr>
-    `;
+    const wb = new ExcelJS.Workbook();
+    wb.creator = c.myCompany || '';
+    wb.created = new Date();
 
-    let bodyRowsHtml = '';
-    const rowBreaksXml = [];
-    let currentRow = 7;
-
-    results.forEach((r, idx) => {
-      if (idx > 0) rowBreaksXml.push(`<RowBreak><Row>${currentRow - 1}</Row></RowBreak>`);
-      const pbStyle = idx > 0 ? 'page-break-before:always;' : '';
-      bodyRowsHtml += `
-        <tr style="${pbStyle}height:20pt;"><td colspan="5" style="background:#0f172a;color:#ffffff;font-weight:bold;padding:4px 8px;border:1px solid #0f172a;">コース ${idx + 1}：${esc(r.courseName)}（${esc(r.vehicle)} / ${r.calcMode === 'time' ? '時間制' : '距離制'} / ${r.distance}km / ${r.driveTime}h）</td></tr>
-        <tr style="background:#f1f5f9;font-weight:bold;"><td style="border:1px solid #94a3b8;padding:4px 6px;">項目</td><td style="border:1px solid #94a3b8;padding:4px 6px;">単価・条件</td><td style="border:1px solid #94a3b8;padding:4px 6px;text-align:right;">数量</td><td style="border:1px solid #94a3b8;padding:4px 6px;text-align:right;">金額（円）</td><td style="border:1px solid #94a3b8;padding:4px 6px;">備考</td></tr>
-        <tr><td style="border:1px solid #cbd5e1;padding:3px 6px;">基本運賃</td><td style="border:1px solid #cbd5e1;padding:3px 6px;">${r.calcMode === 'time' ? '時間制(1h基準)' : '距離制'}</td><td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:right;">1</td><td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:right;">${r.baseFare}</td><td style="border:1px solid #cbd5e1;padding:3px 6px;"></td></tr>
-        <tr><td style="border:1px solid #cbd5e1;padding:3px 6px;">割増料金</td><td style="border:1px solid #cbd5e1;padding:3px 6px;">+${r.surchargeRatePct}%</td><td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:right;">1</td><td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:right;">${r.surchargeFare}</td><td style="border:1px solid #cbd5e1;padding:3px 6px;">基本運賃へ適用</td></tr>
-        <tr><td style="border:1px solid #cbd5e1;padding:3px 6px;">燃料サーチャージ</td><td style="border:1px solid #cbd5e1;padding:3px 6px;">軽油${r.fuelPrice}-基準${r.fuelBasePrice}</td><td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:right;">${r.distance}km</td><td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:right;">${r.fuelSurcharge}</td><td style="border:1px solid #cbd5e1;padding:3px 6px;">燃費${r.fuelEfficiency}km/L</td></tr>
-        <tr><td style="border:1px solid #cbd5e1;padding:3px 6px;">待機時間料</td><td style="border:1px solid #cbd5e1;padding:3px 6px;">30分単価 ${r.wait30Rate}円</td><td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:right;">${r.waitUnits}</td><td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:right;">${r.waitFare}</td><td style="border:1px solid #cbd5e1;padding:3px 6px;">規定超過分</td></tr>
-        <tr><td style="border:1px solid #cbd5e1;padding:3px 6px;">高速道路料金</td><td style="border:1px solid #cbd5e1;padding:3px 6px;">実費</td><td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:right;">1</td><td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:right;">${r.highway}</td><td style="border:1px solid #cbd5e1;padding:3px 6px;"></td></tr>
-      `;
-      currentRow += 7;
-      r.workItems.forEach(w => {
-        bodyRowsHtml += `<tr><td style="border:1px solid #cbd5e1;padding:3px 6px;">付帯作業：${esc(w.name)}</td><td style="border:1px solid #cbd5e1;padding:3px 6px;">${w.unitPrice}円</td><td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:right;">${w.qty}</td><td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:right;">${w.subtotal}</td><td style="border:1px solid #cbd5e1;padding:3px 6px;">個別設定</td></tr>`;
-        currentRow += 1;
-      });
-      bodyRowsHtml += `
-        <tr><td style="border:1px solid #cbd5e1;padding:3px 6px;">参考人件費</td><td style="border:1px solid #cbd5e1;padding:3px 6px;">${r.staffType === 'regular' ? '正社員' : 'ドライバー'} ${Math.round(r.activeHourly)}円/h</td><td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:right;">${r.driveTime}h</td><td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:right;">${r.laborCost}</td><td style="border:1px solid #cbd5e1;padding:3px 6px;">${r.includeLaborInTotal === 'add' ? '請求加算済' : '参考表示'}</td></tr>
-        <tr style="background:#f8fafc;font-weight:bold;"><td colspan="3" style="border:1px solid #94a3b8;padding:3px 6px;text-align:right;">税抜小計</td><td style="border:1px solid #94a3b8;padding:3px 6px;text-align:right;">${r.billingExTax}</td><td style="border:1px solid #94a3b8;padding:3px 6px;"></td></tr>
-        <tr style="background:#f8fafc;font-weight:bold;"><td colspan="3" style="border:1px solid #94a3b8;padding:3px 6px;text-align:right;">消費税（${r.taxRate}%）</td><td style="border:1px solid #94a3b8;padding:3px 6px;text-align:right;">${r.tax}</td><td style="border:1px solid #94a3b8;padding:3px 6px;"></td></tr>
-        <tr style="background:#dbeafe;font-weight:bold;"><td colspan="3" style="border:1.5px solid #1e3a8a;padding:4px 6px;text-align:right;">コース合計（税込）</td><td style="border:1.5px solid #1e3a8a;padding:4px 6px;text-align:right;">${r.totalTax}</td><td style="border:1.5px solid #1e3a8a;padding:4px 6px;"></td></tr>
-        <tr style="height:10pt;"><td colspan="5"></td></tr>
-      `;
-      currentRow += 5;
+    const ws = wb.addWorksheet('提出用試算表', {
+      views: [{ showGridLines: true }],
+      pageSetup: {
+        paperSize: 9,
+        orientation: 'portrait',
+        fitToPage: true,
+        fitToWidth: 1,
+        fitToHeight: 0,
+        margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 }
+      }
     });
 
-    const lastRow = Math.max(7, currentRow - 1);
-    const xml = `<?xml version="1.0"?>
-<html xmlns:o="urn:schemas-microsoft-com:office:office"
-      xmlns:x="urn:schemas-microsoft-com:office:excel"
-      xmlns="http://www.w3.org/TR/REC-html40">
-<head>
-<meta charset="UTF-8">
-<style>
-  @page { size: A4 portrait; margin: 10mm; }
-  body { font-family: "Yu Gothic UI", Meiryo, sans-serif; font-size: 9.5pt; color: #0f172a; }
-  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-</style>
-<!--[if gte mso 9]><xml>
-<x:ExcelWorkbook>
-  <x:ExcelWorksheets>
-    <x:ExcelWorksheet>
-      <x:Name>提出用試算表</x:Name>
-      <x:WorksheetOptions>
-        <x:FitToPage/>
-        <x:Print><x:ValidPrinterInfo/><x:FitWidth>1</x:FitWidth><x:FitHeight>0</x:FitHeight></x:Print>
-      </x:WorksheetOptions>
-    </x:ExcelWorksheet>
-  </x:ExcelWorksheets>
-  <x:PageBreaks><x:RowBreaks>${rowBreaksXml.join('')}</x:RowBreaks></x:PageBreaks>
-</x:ExcelWorkbook>
-<x:Names>
-  <x:NamedRange><x:Name>Print_Titles</x:Name><x:RefersTo>='提出用試算表'!$1:$6</x:RefersTo></x:NamedRange>
-  <x:NamedRange><x:Name>Print_Area</x:Name><x:RefersTo>='提出用試算表'!$A$1:$E$${lastRow}</x:RefersTo></x:NamedRange>
-</x:Names>
-</xml><![endif]-->
-</head>
-<body>
-  <table>
-    <colgroup><col style="width:24%;"><col style="width:22%;"><col style="width:14%;"><col style="width:18%;"><col style="width:22%;"></colgroup>
-    <thead>${headerRowsHtml}</thead>
-    <tbody>${bodyRowsHtml}</tbody>
-  </table>
-</body>
-</html>`;
+    ws.pageSetup.printTitlesRow = '1:6';
+    ws.columns = [
+      { width: 26 },
+      { width: 22 },
+      { width: 14 },
+      { width: 16 },
+      { width: 22 }
+    ];
 
-    const blob = new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    const thinBorder = {
+      top: { style: 'thin', color: { argb: 'FF94A3B8' } },
+      bottom: { style: 'thin', color: { argb: 'FF94A3B8' } },
+      left: { style: 'thin', color: { argb: 'FF94A3B8' } },
+      right: { style: 'thin', color: { argb: 'FF94A3B8' } }
+    };
+
+    ws.mergeCells('A1:E1');
+    const r1 = ws.getCell('A1');
+    r1.value = c.quoteSubject || '運送運賃・付帯作業御見積書';
+    r1.font = { name: 'Yu Gothic UI', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+    r1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+    r1.alignment = { vertical: 'middle', horizontal: 'left' };
+    ws.getRow(1).height = 28;
+
+    ws.mergeCells('A2:B2');
+    ws.getCell('A2').value = `${c.clientCompany} ${c.clientContact}`;
+    ws.getCell('A2').font = { name: 'Yu Gothic UI', size: 10.5, bold: true };
+    ws.getCell('C2').value = '発行日 / 有効期限';
+    ws.getCell('C2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+    ws.mergeCells('D2:E2');
+    ws.getCell('D2').value = `${c.quoteDate} / ${c.quoteValid}`;
+    ws.getRow(2).height = 20;
+
+    ws.getCell('A3').value = '自社名';
+    ws.getCell('A3').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+    ws.getCell('B3').value = c.myCompany;
+    ws.getCell('C3').value = '担当・営業所';
+    ws.getCell('C3').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+    ws.mergeCells('D3:E3');
+    ws.getCell('D3').value = c.myDeptContact;
+    ws.getRow(3).height = 20;
+
+    ws.getCell('A4').value = '連絡先';
+    ws.getCell('A4').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+    ws.getCell('B4').value = c.myTel;
+    ws.getCell('C4').value = '登録番号';
+    ws.getCell('C4').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+    ws.mergeCells('D4:E4');
+    ws.getCell('D4').value = c.invoiceRegNo;
+    ws.getRow(4).height = 20;
+
+    ws.getCell('A5').value = '御見積合計（税込）';
+    ws.getCell('A5').font = { bold: true };
+    ws.getCell('B5').value = grandTotal;
+    ws.getCell('B5').numFmt = '¥#,##0';
+    ws.getCell('B5').font = { bold: true, size: 12 };
+    ws.getCell('B5').alignment = { horizontal: 'right', vertical: 'middle' };
+    ws.getCell('C5').value = '税抜 / 消費税';
+    ws.mergeCells('D5:E5');
+    ws.getCell('D5').value = `税抜 ${yen(grandExTax)}（税 ${yen(grandTax)}）`;
+    ws.getCell('D5').alignment = { horizontal: 'right', vertical: 'middle' };
+    ['A5','B5','C5','D5','E5'].forEach(addr => {
+      ws.getCell(addr).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFF6FF' } };
+    });
+    ws.getRow(5).height = 24;
+
+    ws.mergeCells('A6:E6');
+    ws.getCell('A6').value = `備考：${c.quoteNote}`;
+    ws.getCell('A6').font = { size: 9, bold: true };
+    ws.getCell('A6').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+    ws.getRow(6).height = 20;
+
+    for (let r = 2; r <= 6; r++) {
+      for (let col = 1; col <= 5; col++) {
+        const cell = ws.getRow(r).getCell(col);
+        cell.border = thinBorder;
+        if (!cell.font?.name) cell.font = { name: 'Yu Gothic UI', size: 9.5 };
+        if (!cell.alignment?.vertical) cell.alignment = { vertical: 'middle' };
+      }
+    }
+
+    let rowNum = 7;
+
+    results.forEach((r, idx) => {
+      if (idx > 0) {
+        ws.getRow(rowNum - 1).addPageBreak();
+      }
+
+      ws.mergeCells(`A${rowNum}:E${rowNum}`);
+      const titleCell = ws.getCell(`A${rowNum}`);
+      titleCell.value = `コース ${idx + 1}：${r.courseName}（${r.vehicle} / ${r.calcMode === 'time' ? '時間制' : '距離制'} / ${r.distance}km / ${r.driveTime}h）`;
+      titleCell.font = { name: 'Yu Gothic UI', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+      ws.getRow(rowNum).height = 22;
+      rowNum++;
+
+      const headers = ['項目', '単価・条件', '数量', '金額（円）', '備考'];
+      const hRow = ws.getRow(rowNum);
+      headers.forEach((h, i) => {
+        const cell = hRow.getCell(i + 1);
+        cell.value = h;
+        cell.font = { name: 'Yu Gothic UI', size: 9.5, bold: true };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+        cell.border = thinBorder;
+        cell.alignment = { horizontal: i >= 2 && i <= 3 ? 'right' : 'left', vertical: 'middle' };
+      });
+      hRow.height = 20;
+      rowNum++;
+
+      const addDetailRow = (item, cond, qty, amount, note, opts = {}) => {
+        const row = ws.getRow(rowNum);
+        row.getCell(1).value = item;
+        row.getCell(2).value = cond;
+        row.getCell(3).value = qty;
+        row.getCell(4).value = amount;
+        row.getCell(4).numFmt = '#,##0';
+        row.getCell(5).value = note;
+        for (let i = 1; i <= 5; i++) {
+          const cell = row.getCell(i);
+          cell.font = { name: 'Yu Gothic UI', size: 9.5, bold: !!opts.bold };
+          cell.border = thinBorder;
+          if (opts.fill) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: opts.fill } };
+          cell.alignment = {
+            horizontal: i === 3 || i === 4 ? 'right' : 'left',
+            vertical: 'middle'
+          };
+        }
+        row.height = 19;
+        rowNum++;
+      };
+
+      addDetailRow('基本運賃', r.calcMode === 'time' ? '時間制(1h基準)' : '距離制', 1, r.baseFare, '');
+      addDetailRow('割増料金', `+${r.surchargeRatePct}%`, 1, r.surchargeFare, '基本運賃へ適用');
+      addDetailRow('燃料サーチャージ', `軽油${r.fuelPrice}-基準${r.fuelBasePrice}`, `${r.distance}km`, r.fuelSurcharge, `燃費${r.fuelEfficiency}km/L`);
+      addDetailRow('待機時間料', `30分単価 ${r.wait30Rate}円`, r.waitUnits, r.waitFare, '規定超過分');
+      addDetailRow('高速道路料金', '実費', 1, r.highway, '');
+      r.workItems.forEach(w => {
+        addDetailRow(`付帯作業：${w.name}`, `${w.unitPrice}円`, w.qty, w.subtotal, '個別設定');
+      });
+      addDetailRow('参考人件費', `${r.staffType === 'regular' ? '正社員' : 'ドライバー'} ${Math.round(r.activeHourly)}円/h`, `${r.driveTime}h`, r.laborCost, r.includeLaborInTotal === 'add' ? '請求加算済' : '参考表示');
+
+      ws.mergeCells(`A${rowNum}:C${rowNum}`);
+      addDetailRow('税抜小計', '', '', r.billingExTax, '', { bold: true, fill: 'FFF8FAFC' });
+      ws.mergeCells(`A${rowNum}:C${rowNum}`);
+      addDetailRow(`消費税（${r.taxRate}%）`, '', '', r.tax, '', { bold: true, fill: 'FFF8FAFC' });
+      ws.mergeCells(`A${rowNum}:C${rowNum}`);
+      addDetailRow('コース合計（税込）', '', '', r.totalTax, '', { bold: true, fill: 'FFDBEAFE' });
+
+      rowNum += 2;
+    });
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = results.length === 1 ? `${results[0].courseName}_試算表_A4縦.xls` : '運賃試算表_提出用_A4縦.xls';
+    a.href = url;
+    a.download = `${fileBase}.xlsx`;
     a.click();
-    notify('ok', `A4縦型・1〜6行目印刷タイトル固定のExcelを出力しました（${results.length}コース）。`);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify('ok', `A4縦型・1〜6行目印刷タイトル固定のExcel(.xlsx)を出力しました（${results.length}コース）。`);
   }
 
   function exportSingleExcel() {
@@ -809,7 +909,7 @@
         results.push(computeRecord(cfg, works));
       }
       exportProposalExcelA4(results);
-      document.getElementById('batchSummary').textContent = `${results.length} コース分のA4縦型Excelを出力しました。`;
+      document.getElementById('batchSummary').textContent = `${results.length} コース分のA4縦型Excel(.xlsx)を出力しました。`;
     };
     reader.readAsText(file, 'UTF-8');
   }
