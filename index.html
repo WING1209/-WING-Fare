@@ -394,6 +394,14 @@
           <label class="check-item"><input type="checkbox" id="ovWait"> 超過待機を上書き</label>
           <label class="check-item"><input type="checkbox" id="ovSameVehicle"> 運賃・燃料単価は同じ車格のみ</label>
         </div>
+        <div style="margin-top:10px;max-width:280px;">
+          <label for="perPage">Excelの改ページ（一括出力）</label>
+          <select id="perPage" onchange="try { localStorage.setItem('wing_fare_per_page', this.value); } catch (_) {}">
+            <option value="1">1ページに1コース</option>
+            <option value="2">1ページに2コース</option>
+            <option value="3" selected>1ページに3コース</option>
+          </select>
+        </div>
         <div class="btn-row">
           <button class="btn btn-primary" onclick="applyScreenSettingsToBatch()">画面設定で一括再計算</button>
           <button class="btn btn-success" onclick="exportBatchExcel()">一括コースをExcel出力</button>
@@ -999,21 +1007,38 @@
     }
 
     let rowNum = 8;
+    // 改ページ計算（単位はpt）。A4縦の本文高さから余白と1〜7行目を引いた値
+    const PAGE_BODY = 610, GAP = 8;
+    const perPage = results.length > 1 ? Number(document.getElementById('perPage').value) || 1 : 1;
+    const compact = perPage === 3;
+    const titleH = compact ? 18 : 22, headH = compact ? 16 : 20;
+    const lineCount = (r) => 9 + r.workItems.length; // 明細と合計の行数
+    const maxLines = results.reduce((m, r) => Math.max(m, lineCount(r)), 0);
+    const fitH = ((PAGE_BODY - GAP * (perPage - 1)) / perPage - titleH - headH) / maxLines;
+    const rowH = Math.min(19, Math.max(12.5, Math.floor(fitH * 4) / 4));
+    const fontSize = rowH < 15 ? 9 : 9.5;
+    let pageCount = 0, pageUsed = 0;
     const exTaxRefs = [];
     const taxRefs = [];
     const totalRefs = [];
 
     results.forEach((r, idx) => {
-      if (idx > 0) {
+      // コースがページをまたがないことを最優先し、入らなければ次のページへ送る
+      const blockH = titleH + headH + lineCount(r) * rowH;
+      if (pageCount > 0 && (pageCount >= perPage || pageUsed + GAP + blockH > PAGE_BODY)) {
         ws.getRow(rowNum - 1).addPageBreak();
+        pageCount = 0;
+        pageUsed = 0;
       }
+      pageUsed += (pageCount ? GAP : 0) + blockH;
+      pageCount++;
 
       ws.mergeCells(`A${rowNum}:E${rowNum}`);
       const titleCell = ws.getCell(`A${rowNum}`);
       titleCell.value = `コース ${idx + 1}：${r.courseName}（${r.vehicle} / ${r.calcMode === 'time' ? '時間制' : '距離制'} / ${r.distance}km / ${r.driveTime}h）`;
       titleCell.font = { name: 'Yu Gothic UI', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
       titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
-      ws.getRow(rowNum).height = 22;
+      ws.getRow(rowNum).height = titleH;
       rowNum++;
 
       const headers = ['項目', '単価・条件', '数量', '金額（円）', '備考'];
@@ -1026,7 +1051,7 @@
         cell.border = thinBorder;
         cell.alignment = { horizontal: i >= 2 && i <= 3 ? 'right' : 'left', vertical: 'middle' };
       });
-      hRow.height = 20;
+      hRow.height = headH;
       rowNum++;
 
       const detailStartRow = rowNum;
@@ -1040,7 +1065,7 @@
         row.getCell(5).value = note;
         for (let i = 1; i <= 5; i++) {
           const cell = row.getCell(i);
-          cell.font = { name: 'Yu Gothic UI', size: 9.5, bold: !!opts.bold };
+          cell.font = { name: 'Yu Gothic UI', size: fontSize, bold: !!opts.bold };
           cell.border = thinBorder;
           if (opts.fill) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: opts.fill } };
           cell.alignment = {
@@ -1048,7 +1073,7 @@
             vertical: 'middle'
           };
         }
-        row.height = 19;
+        row.height = rowH;
         rowNum++;
       };
 
@@ -1080,6 +1105,7 @@
       addDetailRow('コース合計（税込）', '', '', { formula: `D${exTaxRow}+D${taxRow}` }, '', { bold: true, fill: 'FFDBEAFE', merged: true });
       totalRefs.push(`D${totalRow}`);
 
+      ws.getRow(rowNum).height = GAP;
       rowNum += 1;
     });
 
@@ -1098,7 +1124,7 @@
     a.download = `${fileBase}.xlsx`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    notify('ok', `A4縦型・1〜7行目印刷タイトル固定・印刷範囲自動設定のExcel(.xlsx)を出力しました（${results.length}コース）。`);
+    notify('ok', `A4縦型・1〜7行目印刷タイトル固定・印刷範囲自動設定のExcel(.xlsx)を出力しました（${results.length}コース／1ページ最大${perPage}コース）。`);
   }
 
   function exportSingleExcel() {
@@ -1365,6 +1391,10 @@
 
   loadCustomVehicles();
   loadCompanyInfo();
+  try {
+    const saved = localStorage.getItem('wing_fare_per_page');
+    if (['1', '2', '3'].includes(saved)) document.getElementById('perPage').value = saved;
+  } catch (_) {}
   addWorkRow('手積み作業', 500, 1);
   addWorkRow('パレット回収作業', 500, 1);
   applyModeBackground();
