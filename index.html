@@ -104,6 +104,8 @@
     font-size: 0.76rem; color: #334155; font-weight: 600;
   }
   .inline-check input { width: 15px; height: 15px; accent-color: var(--primary); }
+  .custom-vehicle-row { display: flex; gap: 6px; margin-top: 6px; }
+  .custom-vehicle-row input { padding: 5px 8px; font-size: 0.8rem; }
   .sticky-panel { position: sticky; top: 14px; }
   .summary-box {
     background: linear-gradient(135deg, #0f172a, #1e3a8a);
@@ -147,9 +149,14 @@
       <!-- 0. 自社・相手先情報 -->
       <div class="card">
         <div class="section-title">0. 自社・相手先（荷主）情報（Excel 1〜7行目へ反映）</div>
-        <div class="form-row-2">
+        <div class="form-row-3">
           <div><label for="clientCompany">相手先 会社名</label><input type="text" id="clientCompany" value="国分首都圏株式会社"></div>
-          <div><label for="clientContact">相手先 部署・担当者</label><input type="text" id="clientContact" value="真下"></div>
+          <div><label for="clientDept">相手先 部署名</label><input type="text" id="clientDept" value=""></div>
+          <div><label for="clientContact">相手先 担当者名</label><input type="text" id="clientContact" value="真下"></div>
+        </div>
+        <div class="checkbox-grid" style="margin-bottom:10px;">
+          <label class="check-item"><input type="checkbox" id="chkClientCompanyOnchu" checked> 会社名に「御中」を付ける</label>
+          <label class="check-item"><input type="checkbox" id="chkClientContactSama" checked> 担当者名に「様」を付ける</label>
         </div>
         <div class="form-row-3">
           <div><label for="quoteSubject">件名</label><input type="text" id="quoteSubject" value="定期配送運賃および付帯作業御見積書"></div>
@@ -194,6 +201,10 @@
               <option value="4t" selected>4tトラック</option><option value="10t">10tトラック</option>
               <option value="trailer">トレーラー</option>
             </select>
+            <div class="custom-vehicle-row">
+              <input type="text" id="customVehicleName" placeholder="手動追加（例：7tウィング）">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="addCustomVehicle()">+ 車格追加</button>
+            </div>
           </div>
         </div>
         <div class="form-row-3">
@@ -432,6 +443,7 @@
     '10t':   { baseDist: 30000, kmRate: 290, hrRate: 6800, wait30: 2400, mpg: 3.8  },
     trailer: { baseDist: 42000, kmRate: 380, hrRate: 8500, wait30: 3000, mpg: 2.5  }
   };
+  const CUSTOM_VEHICLES_KEY = 'wing_freight_custom_vehicles';
   const yen = (n) => '¥' + Math.round(n || 0).toLocaleString('ja-JP');
   const num = (id, fb = 0) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fb; };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -440,6 +452,48 @@
   let isSyncing = false;
   let latestResult = null;
   let batchCourses = [];
+
+  function loadCustomVehicles() {
+    try {
+      const list = JSON.parse(localStorage.getItem(CUSTOM_VEHICLES_KEY) || '[]');
+      if (!Array.isArray(list)) return;
+      const sel = document.getElementById('vehicle');
+      list.forEach(name => {
+        const val = String(name || '').trim();
+        if (!val) return;
+        if (![...sel.options].some(o => o.value === val)) {
+          const opt = document.createElement('option');
+          opt.value = val;
+          opt.textContent = val;
+          sel.appendChild(opt);
+        }
+      });
+    } catch (_) {}
+  }
+
+  function addCustomVehicle() {
+    const input = document.getElementById('customVehicleName');
+    const name = input.value.trim();
+    if (!name) {
+      notify('warn', '追加する車格名を入力してください。');
+      return;
+    }
+    const sel = document.getElementById('vehicle');
+    if (![...sel.options].some(o => o.value === name)) {
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      sel.appendChild(opt);
+      try {
+        const list = JSON.parse(localStorage.getItem(CUSTOM_VEHICLES_KEY) || '[]');
+        list.push(name);
+        localStorage.setItem(CUSTOM_VEHICLES_KEY, JSON.stringify([...new Set(list)]));
+      } catch (_) {}
+    }
+    sel.value = name;
+    input.value = '';
+    notify('ok', `車格「${name}」を追加して選択しました。`);
+  }
 
   function applyModeBackground() {
     const mode = document.getElementById('calcMode').value;
@@ -551,24 +605,35 @@
     document.getElementById('fuelEfficiency').value = d.mpg;
   }
   function saveCompanyInfo() {
-    const ids = [
-      'clientCompany','clientContact','quoteSubject','quoteDate','quoteValid',
+    const textIds = [
+      'clientCompany','clientDept','clientContact','quoteSubject','quoteDate','quoteValid',
       'myCompany','myOfficeName','myContactName','myAddress','myTel','invoiceRegNo','quoteNote'
     ];
-    const obj = {}; ids.forEach(id => obj[id] = document.getElementById(id).value);
+    const checkIds = ['chkClientCompanyOnchu', 'chkClientContactSama'];
+    const obj = {};
+    textIds.forEach(id => obj[id] = document.getElementById(id).value);
+    checkIds.forEach(id => obj[id] = document.getElementById(id).checked);
     localStorage.setItem('wing_freight_company_info', JSON.stringify(obj));
     notify('ok', '自社・相手先情報を保存しました。');
   }
   function loadCompanyInfo() {
     try {
       const obj = JSON.parse(localStorage.getItem('wing_freight_company_info') || '{}');
-      Object.entries(obj).forEach(([id, v]) => { const el = document.getElementById(id); if (el && typeof v === 'string') el.value = v; });
+      Object.entries(obj).forEach(([id, v]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (el.type === 'checkbox' && typeof v === 'boolean') el.checked = v;
+        else if (typeof v === 'string') el.value = v;
+      });
     } catch (_) {}
   }
   function readCompanyInfo() {
     return {
       clientCompany: document.getElementById('clientCompany').value.trim(),
+      clientDept: document.getElementById('clientDept').value.trim(),
       clientContact: document.getElementById('clientContact').value.trim(),
+      clientCompanyOnchu: document.getElementById('chkClientCompanyOnchu').checked,
+      clientContactSama: document.getElementById('chkClientContactSama').checked,
       quoteSubject: document.getElementById('quoteSubject').value.trim(),
       quoteDate: document.getElementById('quoteDate').value.trim(),
       quoteValid: document.getElementById('quoteValid').value.trim(),
@@ -580,6 +645,19 @@
       invoiceRegNo: document.getElementById('invoiceRegNo').value.trim(),
       quoteNote: document.getElementById('quoteNote').value.trim()
     };
+  }
+  function formatClientAddressee(c) {
+    const parts = [];
+    if (c.clientCompany) {
+      parts.push(c.clientCompanyOnchu ? `${c.clientCompany} 御中` : c.clientCompany);
+    }
+    if (c.clientDept) {
+      parts.push(c.clientDept);
+    }
+    if (c.clientContact) {
+      parts.push(c.clientContactSama ? `${c.clientContact} 様` : c.clientContact);
+    }
+    return parts.join(' ').trim();
   }
   function computeRecord(cfg, workItems) {
     const burdenFactor = 1 + (cfg.burdenRate / 100);
@@ -809,7 +887,7 @@
     ws.getRow(1).height = 28;
 
     ws.mergeCells('A2:B2');
-    ws.getCell('A2').value = `${c.clientCompany} ${c.clientContact}`.trim();
+    ws.getCell('A2').value = formatClientAddressee(c);
     ws.getCell('A2').font = { name: 'Yu Gothic UI', size: 10.5, bold: true };
     ws.getCell('C2').value = '発行日 / 有効期限';
     ws.getCell('C2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
@@ -1065,6 +1143,7 @@
     reader.readAsText(file, 'UTF-8');
   }
 
+  loadCustomVehicles();
   loadCompanyInfo();
   addWorkRow('手積み作業', 500, 1);
   addWorkRow('パレット回収作業', 500, 1);
