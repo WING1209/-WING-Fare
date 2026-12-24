@@ -144,24 +144,29 @@
     <div>
       <!-- 0. 自社・相手先情報 -->
       <div class="card">
-        <div class="section-title">0. 自社・相手先（荷主）情報（Excel 1〜6行目へ反映）</div>
+        <div class="section-title">0. 自社・相手先（荷主）情報（Excel 1〜7行目へ反映）</div>
         <div class="form-row-2">
-          <div><label for="clientCompany">相手先 会社名</label><input type="text" id="clientCompany" value="株式会社〇〇商事"></div>
-          <div><label for="clientContact">相手先 部署・担当者</label><input type="text" id="clientContact" value="物流管理部 山田 様"></div>
+          <div><label for="clientCompany">相手先 会社名</label><input type="text" id="clientCompany" value="国分首都圏株式会社"></div>
+          <div><label for="clientContact">相手先 部署・担当者</label><input type="text" id="clientContact" value="真下"></div>
         </div>
         <div class="form-row-3">
           <div><label for="quoteSubject">件名</label><input type="text" id="quoteSubject" value="定期配送運賃および付帯作業御見積書"></div>
-          <div><label for="quoteDate">発行日</label><input type="text" id="quoteDate" value="2027-○○-○○"></div>
+          <div><label for="quoteDate">発行日</label><input type="text" id="quoteDate" value="2026-12-24"></div>
           <div><label for="quoteValid">有効期限</label><input type="text" id="quoteValid" value="発行日より30日間"></div>
         </div>
         <div class="form-row-3">
-          <div><label for="myCompany">自社 会社名</label><input type="text" id="myCompany" value="○○株式会社"></div>
-          <div><label for="myDeptContact">自社 営業所・担当者</label><input type="text" id="myDeptContact" value="○○営業所 ○○"></div>
-          <div><label for="myTel">自社 連絡先（TEL/住所）</label><input type="text" id="myTel" value="048-000-0000 / 東京都江東区"></div>
+          <div><label for="myCompany">自社 会社名</label><input type="text" id="myCompany" value="成田運輸株式会社"></div>
+          <div><label for="myOfficeName">営業所/センター名</label><input type="text" id="myOfficeName" value="埼玉SDセンター"></div>
+          <div><label for="myContactName">担当者名</label><input type="text" id="myContactName" value="伊藤 光"></div>
+        </div>
+        <div class="form-row-3">
+          <div><label for="myAddress">住所</label><input type="text" id="myAddress" value="八潮市新町39-2"></div>
+          <div><label for="myTel">連絡先（TEL）</label><input type="text" id="myTel" value="048-933-5351"></div>
+          <div><label for="invoiceRegNo">登録番号（任意）</label><input type="text" id="invoiceRegNo" value=""></div>
         </div>
         <div class="form-row-2">
-          <div><label for="invoiceRegNo">適格請求書発行事業者番号（任意）</label><input type="text" id="invoiceRegNo" value="T0000000000000"></div>
           <div><label for="quoteNote">備考・取引条件</label><input type="text" id="quoteNote" value="高速道路料金は実費精算、待機時間は規定超過分を別途申し受けます。"></div>
+          <div><label class="hint" style="margin-top:22px;">※複数コース時は各コースが改ページされ、1〜7行目が印刷タイトルに固定されます。</label></div>
         </div>
       </div>
 
@@ -530,7 +535,10 @@
     document.getElementById('fuelEfficiency').value = d.mpg;
   }
   function saveCompanyInfo() {
-    const ids = ['clientCompany','clientContact','quoteSubject','quoteDate','quoteValid','myCompany','myDeptContact','myTel','invoiceRegNo','quoteNote'];
+    const ids = [
+      'clientCompany','clientContact','quoteSubject','quoteDate','quoteValid',
+      'myCompany','myOfficeName','myContactName','myAddress','myTel','invoiceRegNo','quoteNote'
+    ];
     const obj = {}; ids.forEach(id => obj[id] = document.getElementById(id).value);
     localStorage.setItem('wing_freight_company_info', JSON.stringify(obj));
     notify('ok', '自社・相手先情報を保存しました。');
@@ -549,7 +557,9 @@
       quoteDate: document.getElementById('quoteDate').value.trim(),
       quoteValid: document.getElementById('quoteValid').value.trim(),
       myCompany: document.getElementById('myCompany').value.trim(),
-      myDeptContact: document.getElementById('myDeptContact').value.trim(),
+      myOfficeName: document.getElementById('myOfficeName').value.trim(),
+      myContactName: document.getElementById('myContactName').value.trim(),
+      myAddress: document.getElementById('myAddress').value.trim(),
       myTel: document.getElementById('myTel').value.trim(),
       invoiceRegNo: document.getElementById('invoiceRegNo').value.trim(),
       quoteNote: document.getElementById('quoteNote').value.trim()
@@ -646,9 +656,6 @@
     }
 
     const c = readCompanyInfo();
-    const grandExTax = results.reduce((s, r) => s + r.billingExTax, 0);
-    const grandTax = results.reduce((s, r) => s + r.tax, 0);
-    const grandTotal = results.reduce((s, r) => s + r.totalTax, 0);
     const fileBase = results.length === 1
       ? `${safeFileName(results[0].courseName)}_試算表_A4縦`
       : '運賃試算表_提出用_A4縦';
@@ -657,7 +664,8 @@
     wb.creator = c.myCompany || '';
     wb.created = new Date();
 
-    const ws = wb.addWorksheet('提出用試算表', {
+    const sheetName = '提出用試算表';
+    const ws = wb.addWorksheet(sheetName, {
       views: [{ showGridLines: true }],
       pageSetup: {
         paperSize: 9,
@@ -665,15 +673,16 @@
         fitToPage: true,
         fitToWidth: 1,
         fitToHeight: 0,
-        margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 }
+        margins: { left: 0.35, right: 0.35, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.2 }
       }
     });
 
-    ws.pageSetup.printTitlesRow = '1:6';
+    // 1〜7行目を全ページ印刷タイトルに固定
+    ws.pageSetup.printTitlesRow = '1:7';
     ws.columns = [
       { width: 26 },
       { width: 22 },
-      { width: 14 },
+      { width: 16 },
       { width: 16 },
       { width: 22 }
     ];
@@ -685,16 +694,17 @@
       right: { style: 'thin', color: { argb: 'FF94A3B8' } }
     };
 
+    // 1〜7行目：添付Excel準拠のヘッダ
     ws.mergeCells('A1:E1');
     const r1 = ws.getCell('A1');
-    r1.value = c.quoteSubject || '運送運賃・付帯作業御見積書';
+    r1.value = c.quoteSubject || '定期配送運賃および付帯作業御見積書';
     r1.font = { name: 'Yu Gothic UI', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
     r1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
     r1.alignment = { vertical: 'middle', horizontal: 'left' };
     ws.getRow(1).height = 28;
 
     ws.mergeCells('A2:B2');
-    ws.getCell('A2').value = `${c.clientCompany} ${c.clientContact}`;
+    ws.getCell('A2').value = `${c.clientCompany} ${c.clientContact}`.trim();
     ws.getCell('A2').font = { name: 'Yu Gothic UI', size: 10.5, bold: true };
     ws.getCell('C2').value = '発行日 / 有効期限';
     ws.getCell('C2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
@@ -705,43 +715,56 @@
     ws.getCell('A3').value = '自社名';
     ws.getCell('A3').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
     ws.getCell('B3').value = c.myCompany;
-    ws.getCell('C3').value = '担当・営業所';
+    ws.getCell('C3').value = '営業所/センター名';
     ws.getCell('C3').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
     ws.mergeCells('D3:E3');
-    ws.getCell('D3').value = c.myDeptContact;
+    ws.getCell('D3').value = c.myOfficeName;
     ws.getRow(3).height = 20;
 
-    ws.getCell('A4').value = '連絡先';
+    ws.getCell('A4').value = '住所';
     ws.getCell('A4').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
-    ws.getCell('B4').value = c.myTel;
-    ws.getCell('C4').value = '登録番号';
+    ws.getCell('B4').value = c.myAddress;
+    ws.getCell('C4').value = '担当者名';
     ws.getCell('C4').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
     ws.mergeCells('D4:E4');
-    ws.getCell('D4').value = c.invoiceRegNo;
+    ws.getCell('D4').value = c.myContactName;
     ws.getRow(4).height = 20;
 
-    ws.getCell('A5').value = '御見積合計（税込）';
-    ws.getCell('A5').font = { bold: true };
-    ws.getCell('B5').value = grandTotal;
-    ws.getCell('B5').numFmt = '¥#,##0';
-    ws.getCell('B5').font = { bold: true, size: 12 };
-    ws.getCell('B5').alignment = { horizontal: 'right', vertical: 'middle' };
-    ws.getCell('C5').value = '税抜 / 消費税';
+    ws.getCell('A5').value = '連絡先';
+    ws.getCell('A5').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+    ws.getCell('B5').value = c.myTel;
+    ws.getCell('C5').value = '登録番号';
+    ws.getCell('C5').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
     ws.mergeCells('D5:E5');
-    ws.getCell('D5').value = `税抜 ${yen(grandExTax)}（税 ${yen(grandTax)}）`;
-    ws.getCell('D5').alignment = { horizontal: 'right', vertical: 'middle' };
-    ['A5','B5','C5','D5','E5'].forEach(addr => {
+    ws.getCell('D5').value = c.invoiceRegNo;
+    ws.getRow(5).height = 20;
+
+    // 6行目：御見積合計（税込）・税抜・消費税はコース合計行へ数式リンク
+    ws.getCell('A6').value = '御見積合計（税込）';
+    ws.getCell('A6').font = { name: 'Yu Gothic UI', size: 10, bold: true };
+    ws.getCell('B6').numFmt = '¥#,##0';
+    ws.getCell('B6').font = { name: 'Yu Gothic UI', size: 12, bold: true };
+    ws.getCell('B6').alignment = { horizontal: 'right', vertical: 'middle' };
+    ws.getCell('C6').value = '税抜 / 消費税';
+    ws.getCell('C6').font = { name: 'Yu Gothic UI', size: 9.5, bold: true };
+    ws.getCell('D6').numFmt = '¥#,##0';
+    ws.getCell('D6').font = { name: 'Yu Gothic UI', size: 9.5, bold: true };
+    ws.getCell('D6').alignment = { horizontal: 'right', vertical: 'middle' };
+    ws.getCell('E6').numFmt = '¥#,##0';
+    ws.getCell('E6').font = { name: 'Yu Gothic UI', size: 9.5, bold: true };
+    ws.getCell('E6').alignment = { horizontal: 'right', vertical: 'middle' };
+    ['A6','B6','C6','D6','E6'].forEach(addr => {
       ws.getCell(addr).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFF6FF' } };
     });
-    ws.getRow(5).height = 24;
+    ws.getRow(6).height = 24;
 
-    ws.mergeCells('A6:E6');
-    ws.getCell('A6').value = `備考：${c.quoteNote}`;
-    ws.getCell('A6').font = { size: 9, bold: true };
-    ws.getCell('A6').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
-    ws.getRow(6).height = 20;
+    ws.mergeCells('A7:E7');
+    ws.getCell('A7').value = `備考：${c.quoteNote}`;
+    ws.getCell('A7').font = { name: 'Yu Gothic UI', size: 9, bold: true };
+    ws.getCell('A7').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+    ws.getRow(7).height = 20;
 
-    for (let r = 2; r <= 6; r++) {
+    for (let r = 2; r <= 7; r++) {
       for (let col = 1; col <= 5; col++) {
         const cell = ws.getRow(r).getCell(col);
         cell.border = thinBorder;
@@ -750,9 +773,13 @@
       }
     }
 
-    let rowNum = 7;
+    let rowNum = 8;
+    const exTaxRefs = [];
+    const taxRefs = [];
+    const totalRefs = [];
 
     results.forEach((r, idx) => {
+      // 2コース目以降は直前行で改ページし、コースがページをまたがないようにする
       if (idx > 0) {
         ws.getRow(rowNum - 1).addPageBreak();
       }
@@ -777,6 +804,8 @@
       });
       hRow.height = 20;
       rowNum++;
+
+      const detailStartRow = rowNum;
 
       const addDetailRow = (item, cond, qty, amount, note, opts = {}) => {
         const row = ws.getRow(rowNum);
@@ -810,15 +839,34 @@
       });
       addDetailRow('参考人件費', `${r.staffType === 'regular' ? '正社員' : 'ドライバー'} ${Math.round(r.activeHourly)}円/h`, `${r.driveTime}h`, r.laborCost, r.includeLaborInTotal === 'add' ? '請求加算済' : '参考表示');
 
-      ws.mergeCells(`A${rowNum}:C${rowNum}`);
-      addDetailRow('税抜小計', '', '', r.billingExTax, '', { bold: true, fill: 'FFF8FAFC' });
-      ws.mergeCells(`A${rowNum}:C${rowNum}`);
-      addDetailRow(`消費税（${r.taxRate}%）`, '', '', r.tax, '', { bold: true, fill: 'FFF8FAFC' });
-      ws.mergeCells(`A${rowNum}:C${rowNum}`);
-      addDetailRow('コース合計（税込）', '', '', r.totalTax, '', { bold: true, fill: 'FFDBEAFE' });
+      const detailEndRow = rowNum - 1;
+      const billingItemsEndRow = r.includeLaborInTotal === 'add' ? detailEndRow : detailEndRow - 1;
 
-      rowNum += 2;
+      const exTaxRow = rowNum;
+      ws.mergeCells(`A${exTaxRow}:C${exTaxRow}`);
+      addDetailRow('税抜小計', '', '', { formula: `SUM(D${detailStartRow}:D${billingItemsEndRow})` }, '', { bold: true, fill: 'FFF8FAFC' });
+      exTaxRefs.push(`D${exTaxRow}`);
+
+      const taxRow = rowNum;
+      ws.mergeCells(`A${taxRow}:C${taxRow}`);
+      addDetailRow(`消費税（${r.taxRate}%）`, '', '', { formula: `ROUND(D${exTaxRow}*${r.taxRate}/100,0)` }, '', { bold: true, fill: 'FFF8FAFC' });
+      taxRefs.push(`D${taxRow}`);
+
+      const totalRow = rowNum;
+      ws.mergeCells(`A${totalRow}:C${totalRow}`);
+      addDetailRow('コース合計（税込）', '', '', { formula: `D${exTaxRow}+D${taxRow}` }, '', { bold: true, fill: 'FFDBEAFE' });
+      totalRefs.push(`D${totalRow}`);
+
+      rowNum += 1;
     });
+
+    const lastRow = Math.max(8, rowNum - 1);
+    ws.getCell('B6').value = { formula: totalRefs.join('+') };
+    ws.getCell('D6').value = { formula: exTaxRefs.join('+') };
+    ws.getCell('E6').value = { formula: taxRefs.join('+') };
+
+    // 自動印刷範囲の設定
+    wb.definedNames.add(`'${sheetName}'!$A$1:$E$${lastRow}`, '_xlnm.Print_Area');
 
     const buf = await wb.xlsx.writeBuffer();
     const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -828,7 +876,7 @@
     a.download = `${fileBase}.xlsx`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    notify('ok', `A4縦型・1〜6行目印刷タイトル固定のExcel(.xlsx)を出力しました（${results.length}コース）。`);
+    notify('ok', `A4縦型・1〜7行目印刷タイトル固定・印刷範囲自動設定のExcel(.xlsx)を出力しました（${results.length}コース）。`);
   }
 
   function exportSingleExcel() {
