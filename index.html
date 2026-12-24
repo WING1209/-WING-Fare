@@ -649,15 +649,16 @@
   function formatClientAddressee(c) {
     const parts = [];
     if (c.clientCompany) {
-      parts.push(c.clientCompanyOnchu ? `${c.clientCompany} 御中` : c.clientCompany);
+      const companyPart = c.clientCompanyOnchu ? `${c.clientCompany} 御中` : c.clientCompany;
+      parts.push(`${companyPart} `);
     }
     if (c.clientDept) {
-      parts.push(c.clientDept);
+      parts.push(`${c.clientDept}:`);
     }
     if (c.clientContact) {
       parts.push(c.clientContactSama ? `${c.clientContact} 様` : c.clientContact);
     }
-    return parts.join(' ').trim();
+    return parts.join(' ').replace(/\s+:/g, ':').trim();
   }
   function computeRecord(cfg, workItems) {
     const burdenFactor = 1 + (cfg.burdenRate / 100);
