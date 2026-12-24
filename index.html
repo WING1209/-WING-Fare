@@ -128,6 +128,11 @@
   .file-input { font-size: 0.82rem; }
   .batch-list { margin-top: 8px; font-size: 0.78rem; color: #334155; }
   .batch-list ul { padding-left: 18px; }
+  .batch-list table { width: 100%; border-collapse: collapse; }
+  .batch-list th, .batch-list td { padding: 5px 4px; border-bottom: 1px solid var(--border); text-align: left; }
+  .batch-list tbody tr { cursor: pointer; }
+  .batch-list tr.selected { background: #dbeafe; font-weight: 700; }
+  .course-link { border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 </style>
 </head>
 <body class="theme-distance">
@@ -385,6 +390,9 @@
           <label class="check-item"><input type="checkbox" id="ovLabor" checked> 4. 人件費・時間制連動を上書き</label>
           <label class="check-item"><input type="checkbox" id="ovSurcharge" checked> 5. 割増チェック・率を上書き</label>
           <label class="check-item"><input type="checkbox" id="ovTax" checked> 消費税率・人件費扱いを上書き</label>
+          <label class="check-item"><input type="checkbox" id="ovWorks"> 付帯作業を上書き</label>
+          <label class="check-item"><input type="checkbox" id="ovWait"> 超過待機を上書き</label>
+          <label class="check-item"><input type="checkbox" id="ovSameVehicle"> 運賃・燃料単価は同じ車格のみ</label>
         </div>
         <div class="btn-row">
           <button class="btn btn-primary" onclick="applyScreenSettingsToBatch()">画面設定で一括再計算</button>
@@ -399,6 +407,11 @@
     <!-- 右：結果 -->
     <div class="sticky-panel">
       <div class="card">
+        <div id="courseBar" style="display:none;margin-bottom:10px;">
+          <label for="courseSelect">表示・修正するコース</label>
+          <select id="courseSelect" onchange="selectCourse(Number(this.value))"></select>
+          <button type="button" class="btn btn-primary btn-sm" style="margin-top:6px;" onclick="applyScreenSettingsToBatch()">この設定を全コースに反映</button>
+        </div>
         <div class="summary-box">
           <div style="font-size:0.78rem;opacity:0.85;">試算合計（税込）</div>
           <div class="total-yen" id="resTotalTax">¥0</div>
@@ -573,12 +586,16 @@
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><input type="text" class="w-name" value="${esc(name)}"></td>
-      <td><input type="number" class="w-price" value="${Number(unitPrice) || 500}" min="0" step="100"></td>
-      <td><input type="number" class="w-qty" value="${Number(qty) || 1}" min="0" step="1"></td>
+      <td><input type="number" class="w-price" value="${Number.isFinite(+unitPrice) ? +unitPrice : 500}" min="0" step="100"></td>
+      <td><input type="number" class="w-qty" value="${Number.isFinite(+qty) ? +qty : 1}" min="0" step="1"></td>
       <td class="w-sub" style="text-align:right;font-weight:700;">¥0</td>
-      <td style="text-align:center;"><button type="button" class="btn btn-danger btn-sm" onclick="this.closest('tr').remove()">削除</button></td>
+      <td style="text-align:center;"><button type="button" class="btn btn-danger btn-sm" onclick="removeWorkRow(this)">削除</button></td>
     `;
     document.getElementById('workRowsBody').appendChild(tr);
+  }
+  function removeWorkRow(btn) {
+    btn.closest('tr').remove();
+    if (selectedIndex >= 0) recalculateAll();
   }
   function addSelectedWorkTemplate() {
     const [name, price] = document.getElementById('workTemplateSelect').value.split('|');
@@ -669,9 +686,10 @@
     const regularHourly = (cfg.regularSalary * burdenFactor) / Math.max(1, cfg.regularHours);
     const activeHourly = cfg.staffType === 'regular' ? regularHourly : driverHourly;
     const effectiveHrRate = cfg.autoHrFromLabor ? Math.round(activeHourly * cfg.hrMultiplier) : cfg.hrRate;
-    const baseFare = cfg.calcMode === 'time'
+    workItems = workItems.map(w => ({ ...w, subtotal: Math.round(w.unitPrice * w.qty) }));
+    const baseFare = Math.round(cfg.calcMode === 'time'
       ? cfg.baseTimeRate1h + Math.max(0, cfg.driveTime - 1) * effectiveHrRate
-      : cfg.baseDistRate + cfg.distance * cfg.kmRate;
+      : cfg.baseDistRate + cfg.distance * cfg.kmRate);
     let surchargeRatePct = 0;
     if (cfg.optNight) surchargeRatePct += cfg.rateNight;
     if (cfg.optHoliday) surchargeRatePct += cfg.rateHoliday;
@@ -718,6 +736,16 @@
       rateReefer: Math.max(0, num('rateReefer')), rateDanger: Math.max(0, num('rateDanger'))
     };
     const r = computeRecord(cfg, workItems);
+    if (batchCourses[selectedIndex]) {
+      batchCourses[selectedIndex] = r;
+      renderBatchSummary();
+      saveCourses();
+    }
+    showResult(r);
+    notify('ok', selectedIndex >= 0 ? `「${r.courseName}」を再計算して保存しました。` : '再計算を反映しました。');
+  }
+
+  function showResult(r) {
     latestResult = r;
     document.getElementById('driverHourlyRef').value = yen(r.driverHourly) + '/h';
     document.getElementById('regularHourlyRef').value = yen(r.regularHourly) + '/h';
@@ -742,7 +770,6 @@
     document.getElementById('barFuelWork').style.width = (((r.fuelSurcharge + r.workFare + r.waitFare) / denom) * 100).toFixed(1) + '%';
     document.getElementById('barHighway').style.width = ((r.highway / denom) * 100).toFixed(1) + '%';
     document.getElementById('barLabor').style.width = ((r.laborCost / denom) * 100).toFixed(1) + '%';
-    notify('ok', '再計算を反映しました。');
   }
   function resetDefaults() { location.reload(); }
 
@@ -752,14 +779,17 @@
     if (!batchCourses.length) {
       sumEl.textContent = 'CSV未取込（取込後、画面設定を一括反映して再計算できます）';
       listEl.innerHTML = '';
+      renderCourseSelect();
       return;
     }
     const exTax = batchCourses.reduce((s, r) => s + r.billingExTax, 0);
     const total = batchCourses.reduce((s, r) => s + r.totalTax, 0);
     sumEl.textContent = `${batchCourses.length} コース読込済｜税抜合計 ${yen(exTax)}／税込合計 ${yen(total)}`;
-    listEl.innerHTML = '<ul>' + batchCourses.map((r, i) =>
-      `<li>${i + 1}. ${esc(r.courseName)}（${esc(r.vehicle)} / ${r.calcMode === 'time' ? '時間制' : '距離制'}）：税抜 ${yen(r.billingExTax)} / 税込 ${yen(r.totalTax)}</li>`
-    ).join('') + '</ul>';
+    listEl.innerHTML = '<table><thead><tr><th>コース名</th><th>車格</th><th>距離km</th><th>時間h</th><th>高速代</th><th>税込</th></tr></thead><tbody>' +
+      batchCourses.map((r, i) => `<tr class="${i === selectedIndex ? 'selected' : ''}" onclick="selectCourse(${i})">
+        <td><button type="button" class="course-link">${esc(r.courseName)}</button></td><td>${esc(r.vehicle)}</td>
+        <td>${r.distance}</td><td>${r.driveTime}</td><td>${yen(r.highway)}</td><td>${yen(r.totalTax)}</td></tr>`).join('') + '</tbody></table>';
+    renderCourseSelect();
   }
 
   function applyScreenSettingsToBatch() {
@@ -808,18 +838,25 @@
       includeLaborInTotal: document.getElementById('includeLaborInTotal').value
     };
 
+    const sameOnly = document.getElementById('ovSameVehicle').checked;
+    const vehicle = document.getElementById('vehicle').value;
+    const works = document.getElementById('ovWorks').checked ? readWorkRows() : null;
+    const wait = document.getElementById('ovWait').checked ? { waitUnits: Math.max(0, num('waitUnits')) } : {};
+
     batchCourses = batchCourses.map(item => {
       const nextCfg = {
         ...item,
-        ...(ovRates ? screenRates : {}),
+        ...wait,
+        ...(ovRates && (!sameOnly || item.vehicle === vehicle) ? screenRates : {}),
         ...(ovLabor ? screenLabor : {}),
         ...(ovSurcharge ? screenSurcharge : {}),
         ...(ovTax ? screenTax : {})
       };
-      return computeRecord(nextCfg, item.workItems || []);
+      return computeRecord(nextCfg, works || item.workItems || []);
     });
 
-    renderBatchSummary();
+    if (batchCourses[selectedIndex]) selectCourse(selectedIndex);
+    else { renderBatchSummary(); saveCourses(); }
     notify('ok', `${batchCourses.length} コースへ画面設定を一括反映して再計算しました。`);
   }
 
@@ -833,6 +870,8 @@
 
   function clearBatchCourses() {
     batchCourses = [];
+    selectedIndex = -1;
+    saveCourses();
     document.getElementById('csvFile').value = '';
     renderBatchSummary();
     notify('ok', '一括コース一覧をクリアしました。');
@@ -995,8 +1034,7 @@
       const addDetailRow = (item, cond, qty, amount, note, opts = {}) => {
         const row = ws.getRow(rowNum);
         row.getCell(1).value = item;
-        row.getCell(2).value = cond;
-        row.getCell(3).value = qty;
+        if (!opts.merged) { row.getCell(2).value = cond; row.getCell(3).value = qty; }
         row.getCell(4).value = amount;
         row.getCell(4).numFmt = '#,##0';
         row.getCell(5).value = note;
@@ -1029,17 +1067,17 @@
 
       const exTaxRow = rowNum;
       ws.mergeCells(`A${exTaxRow}:C${exTaxRow}`);
-      addDetailRow('税抜小計', '', '', { formula: `SUM(D${detailStartRow}:D${billingItemsEndRow})` }, '', { bold: true, fill: 'FFF8FAFC' });
+      addDetailRow('税抜小計', '', '', { formula: `SUM(D${detailStartRow}:D${billingItemsEndRow})` }, '', { bold: true, fill: 'FFF8FAFC', merged: true });
       exTaxRefs.push(`D${exTaxRow}`);
 
       const taxRow = rowNum;
       ws.mergeCells(`A${taxRow}:C${taxRow}`);
-      addDetailRow(`消費税（${r.taxRate}%）`, '', '', { formula: `ROUND(D${exTaxRow}*${r.taxRate}/100,0)` }, '', { bold: true, fill: 'FFF8FAFC' });
+      addDetailRow(`消費税（${r.taxRate}%）`, '', '', { formula: `ROUND(D${exTaxRow}*${r.taxRate}/100,0)` }, '', { bold: true, fill: 'FFF8FAFC', merged: true });
       taxRefs.push(`D${taxRow}`);
 
       const totalRow = rowNum;
       ws.mergeCells(`A${totalRow}:C${totalRow}`);
-      addDetailRow('コース合計（税込）', '', '', { formula: `D${exTaxRow}+D${taxRow}` }, '', { bold: true, fill: 'FFDBEAFE' });
+      addDetailRow('コース合計（税込）', '', '', { formula: `D${exTaxRow}+D${taxRow}` }, '', { bold: true, fill: 'FFDBEAFE', merged: true });
       totalRefs.push(`D${totalRow}`);
 
       rowNum += 1;
@@ -1163,11 +1201,15 @@
     }
     out.push(cur.trim()); return out;
   }
+  function nz(v, fb) { const n = parseFloat(v); return Number.isFinite(n) ? n : fb; }
   function handleCsvUpload(ev) {
     const file = ev.target.files?.[0]; if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      const text = String(reader.result || '').replace(/^\uFEFF/, '');
+      let text;
+      try { text = new TextDecoder('utf-8', { fatal: true }).decode(reader.result); }
+      catch (_) { text = new TextDecoder('shift_jis').decode(reader.result); }
+      text = text.replace(/^\uFEFF/, '');
       const lines = text.split(/\r?\n/).filter(l => l.trim());
       if (lines.length < 2) return notify('warn', 'CSVにデータ行がありません。');
       const rawHeaders = parseCsvLine(lines[0]);
@@ -1178,46 +1220,148 @@
         headers.forEach((h, idx) => r[h] = cols[idx] ?? '');
         let works = parseWorkItemsCell(r.workItemsJson);
         if (!Array.isArray(works) || works.length === 0) works = [{ name: '手積み作業', unitPrice: 500, qty: 1 }];
-        const driverSalary = parseFloat(r.driverSalary) || 360000;
-        const driverHours = parseFloat(r.driverHours) || 200;
-        const regularSalary = parseFloat(r.regularSalary) || 320000;
-        const regularHours = parseFloat(r.regularHours) || 165;
-        const burdenRate = parseFloat(r.burdenRate) || 15;
+        const driverSalary = nz(r.driverSalary, 360000);
+        const driverHours = nz(r.driverHours, 200);
+        const regularSalary = nz(r.regularSalary, 320000);
+        const regularHours = nz(r.regularHours, 165);
+        const burdenRate = nz(r.burdenRate, 15);
         const staffRaw = String(r.staffType || '').trim();
         const staffType = (staffRaw === 'regular' || staffRaw.includes('正社員')) ? 'regular' : 'driver';
         const auto1h = Math.round(((staffType === 'regular' ? regularSalary : driverSalary) * (1 + burdenRate / 100)) / Math.max(1, staffType === 'regular' ? regularHours : driverHours));
         const autoHrFromLabor = parseBoolFlag(r.autoHrFromLabor);
-        const hrMultiplier = parseFloat(r.hrMultiplier) || 1.25;
+        const hrMultiplier = nz(r.hrMultiplier, 1.25);
         const modeRaw = String(r.calcMode || '').trim();
         const calcMode = (modeRaw === 'time' || modeRaw.includes('時間')) ? 'time' : 'distance';
         const laborTreatRaw = String(r.includeLaborInTotal || '').trim();
         const includeLaborInTotal = (laborTreatRaw === 'add' || laborTreatRaw.includes('加算')) ? 'add' : 'reference';
         const cfg = {
           courseName: r.courseName || `コース${i}`, calcMode,
-          vehicle: r.vehicle || '4t', distance: parseFloat(r.distance) || 0, driveTime: parseFloat(r.driveTime) || 0,
-          highway: parseFloat(r.highway) || 0, waitUnits: parseFloat(r.waitUnits) || 0, staffType,
-          baseDistRate: parseFloat(r.baseDistRate) || 20000, kmRate: parseFloat(r.kmRate) || 220,
-          wait30Rate: parseFloat(r.wait30Rate) || 1900, baseTimeRate1h: parseFloat(r.baseTimeRate1h) || auto1h,
-          hrRate: parseFloat(r.hrRate) || 5200, autoHrFromLabor, hrMultiplier,
-          fuelEfficiency: parseFloat(r.fuelEfficiency) || 5.5,
-          fuelPrice: parseFloat(r.fuelPrice) || 164.6, fuelBasePrice: parseFloat(r.fuelBasePrice) || 120,
-          taxRate: parseFloat(r.taxRate) || 10, driverSalary, driverHours, regularSalary, regularHours, burdenRate,
+          vehicle: r.vehicle || '4t', distance: nz(r.distance, 0), driveTime: nz(r.driveTime, 0),
+          highway: nz(r.highway, 0), waitUnits: nz(r.waitUnits, 0), staffType,
+          baseDistRate: nz(r.baseDistRate, 20000), kmRate: nz(r.kmRate, 220),
+          wait30Rate: nz(r.wait30Rate, 1900), baseTimeRate1h: nz(r.baseTimeRate1h, auto1h),
+          hrRate: nz(r.hrRate, 5200), autoHrFromLabor, hrMultiplier,
+          fuelEfficiency: nz(r.fuelEfficiency, 5.5),
+          fuelPrice: nz(r.fuelPrice, 164.6), fuelBasePrice: nz(r.fuelBasePrice, 120),
+          taxRate: nz(r.taxRate, 10), driverSalary, driverHours, regularSalary, regularHours, burdenRate,
           includeLaborInTotal,
           optNight: parseBoolFlag(r.optNight),
           optHoliday: parseBoolFlag(r.optHoliday),
           optReefer: parseBoolFlag(r.optReefer),
           optDanger: parseBoolFlag(r.optDanger),
-          rateNight: parseFloat(r.rateNight) || 30, rateHoliday: parseFloat(r.rateHoliday) || 20,
-          rateReefer: parseFloat(r.rateReefer) || 20, rateDanger: parseFloat(r.rateDanger) || 30
+          rateNight: nz(r.rateNight, 30), rateHoliday: nz(r.rateHoliday, 20),
+          rateReefer: nz(r.rateReefer, 20), rateDanger: nz(r.rateDanger, 30)
         };
         results.push(computeRecord(cfg, works));
       }
       batchCourses = results;
-      renderBatchSummary();
+      selectCourse(0);
       notify('ok', `${results.length} コースを取り込みました。「画面設定で一括再計算」を押すと現在の設定を反映できます。`);
     };
-    reader.readAsText(file, 'UTF-8');
+    reader.readAsArrayBuffer(file);
   }
+
+  // ===== コース選択・保存・シミュレーション連携 =====
+  const TRANSFER_KEY = 'wing_fare_transfer_v1';
+  const COURSES_KEY = 'wing_fare_courses_v1';
+  let selectedIndex = -1;
+  let lastStamp = 0;
+  const FIELD_IDS = ['courseName','calcMode','vehicle','distance','driveTime','highway','waitUnits','staffType','includeLaborInTotal',
+    'baseDistRate','kmRate','wait30Rate','baseTimeRate1h','hrRate','hrMultiplier','fuelEfficiency','fuelPrice','fuelBasePrice','taxRate',
+    'driverSalary','driverHours','regularSalary','regularHours','burdenRate','rateNight','rateHoliday','rateReefer','rateDanger'];
+  const CHECK_IDS = { autoHrFromLabor: 'autoHrFromLabor', chkNight: 'optNight', chkHoliday: 'optHoliday', chkReefer: 'optReefer', chkDanger: 'optDanger' };
+
+  function ensureVehicle(name) {
+    const sel = document.getElementById('vehicle');
+    if (![...sel.options].some(o => o.value === name)) sel.add(new Option(name, name));
+  }
+  function selectCourse(i) {
+    const r = batchCourses[i];
+    selectedIndex = r ? i : -1;
+    if (r) {
+      ensureVehicle(r.vehicle);
+      FIELD_IDS.forEach(id => document.getElementById(id).value = r[id]);
+      Object.entries(CHECK_IDS).forEach(([id, key]) => document.getElementById(id).checked = !!r[key]);
+      document.getElementById('workRowsBody').innerHTML = '';
+      r.workItems.forEach(w => addWorkRow(w.name, w.unitPrice, w.qty));
+      readWorkRows();
+      applyModeBackground();
+      getActiveHourlyRate();
+      showResult(r);
+    }
+    renderBatchSummary();
+    saveCourses();
+  }
+  function renderCourseSelect() {
+    document.getElementById('courseBar').style.display = batchCourses.length ? 'block' : 'none';
+    const sel = document.getElementById('courseSelect');
+    sel.innerHTML = '<option value="-1">（選択なし：単独試算）</option>' +
+      batchCourses.map((r, i) => `<option value="${i}">${i + 1}. ${esc(r.courseName)}</option>`).join('');
+    sel.value = String(selectedIndex);
+  }
+  function saveCourses() {
+    try {
+      localStorage.setItem(COURSES_KEY, JSON.stringify({ courses: batchCourses, selectedIndex, lastStamp }));
+    } catch (_) { notify('warn', 'ブラウザへの保存に失敗しました。'); }
+  }
+  function loadCourses() {
+    try {
+      const d = JSON.parse(localStorage.getItem(COURSES_KEY) || 'null');
+      if (!d || !Array.isArray(d.courses)) return;
+      batchCourses = d.courses;
+      lastStamp = d.lastStamp || 0;
+      batchCourses.forEach(r => ensureVehicle(r.vehicle));
+      selectCourse(d.selectedIndex);
+    } catch (_) {}
+  }
+  function toVehicleKey(label) {
+    const s = String(label || '').normalize('NFKC');
+    if (/トレーラ/.test(s)) return 'trailer';
+    if (/軽/.test(s)) return 'kei';
+    const m = s.match(/(\d+(?:\.\d+)?)\s*(?:t|トン)/i);
+    return m && VEHICLE_DEFAULTS[m[1] + 't'] ? m[1] + 't' : (s || '4t');
+  }
+  // 車格が変わるコースには、その車格の標準単価を使う
+  function ratesFor(vehicle, auto) {
+    const d = VEHICLE_DEFAULTS[vehicle];
+    if (!d) return {};
+    return { baseDistRate: d.baseDist, kmRate: d.kmRate, wait30Rate: d.wait30, fuelEfficiency: d.mpg, ...(auto ? {} : { hrRate: d.hrRate }) };
+  }
+  function importFromSimulator() {
+    let data;
+    try { data = JSON.parse(localStorage.getItem(TRANSFER_KEY) || 'null'); } catch (_) { return; }
+    if (!data || !data.stamp || data.stamp === lastStamp || !data.courses?.length) return;
+    const screen = {};
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      screen[id] = el.type === 'number' ? Math.max(0, num(id)) : el.value;
+    });
+    Object.entries(CHECK_IDS).forEach(([id, key]) => screen[key] = document.getElementById(id).checked);
+    const works = readWorkRows();
+    const old = new Map(batchCourses.map(r => [r.courseName, r]));
+    batchCourses = data.courses.map(c => {
+      const prev = old.get(c.courseName);
+      const vehicle = toVehicleKey(c.vehicle);
+      ensureVehicle(vehicle);
+      const base = prev || { ...screen, waitUnits: 0 };
+      const rates = prev && prev.vehicle === vehicle ? {} : ratesFor(vehicle, base.autoHrFromLabor);
+      return computeRecord({ ...base, ...rates, courseName: c.courseName, vehicle,
+        distance: c.distance, driveTime: c.driveTime, highway: c.highway }, prev ? prev.workItems : works);
+    });
+    lastStamp = data.stamp;
+    selectCourse(0);
+    notify('ok', `配送シミュレーションから ${batchCourses.length} コースを読み込みました。`);
+  }
+
+  // 入力を確定したら、選択中のコースへ自動で保存する
+  const isCourseField = (el) => FIELD_IDS.includes(el.id) || el.id in CHECK_IDS || !!el.closest?.('#workRowsBody');
+  document.addEventListener('change', e => { if (selectedIndex >= 0 && isCourseField(e.target)) recalculateAll(); });
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (selectedIndex < 0 || !btn) return;
+    if (/addWorkRow|addSelectedWorkTemplate|addCustomVehicle/.test(btn.getAttribute('onclick') || '')) recalculateAll();
+  });
+  window.addEventListener('storage', e => { if (e.key === TRANSFER_KEY) importFromSimulator(); });
 
   loadCustomVehicles();
   loadCompanyInfo();
@@ -1227,6 +1371,8 @@
   syncTimeRatesFromLabor();
   recalculateAll();
   renderBatchSummary();
+  loadCourses();
+  importFromSimulator();
 </script>
 </body>
 </html>
