@@ -124,6 +124,8 @@
   .msg-ok { display: none; background: #d1fae5; color: #065f46; padding: 8px 10px; border-radius: 7px; font-size: 0.8rem; margin-top: 8px; }
   .msg-warn { display: none; background: #fef3c7; color: #92400e; padding: 8px 10px; border-radius: 7px; font-size: 0.8rem; margin-top: 8px; }
   .file-input { font-size: 0.82rem; }
+  .batch-list { margin-top: 8px; font-size: 0.78rem; color: #334155; }
+  .batch-list ul { padding-left: 18px; }
 </style>
 </head>
 <body class="theme-distance">
@@ -359,12 +361,24 @@
 
       <!-- 6. 複数コースCSV一括 -->
       <div class="card">
-        <div class="section-title">6. 複数配送コース一括計算（CSV取込 → A4縦型Excel出力）</div>
+        <div class="section-title">6. 複数配送コース一括計算（CSV取込 → 画面設定一括反映 → A4縦型Excel出力）</div>
         <div class="btn-row">
           <button class="btn btn-secondary" onclick="downloadCsvTemplate()">CSVフォーマットDL</button>
           <input type="file" id="csvFile" accept=".csv,text/csv" class="file-input" onchange="handleCsvUpload(event)">
         </div>
-        <div id="batchSummary" class="hint" style="margin-top:8px;"></div>
+        <div class="checkbox-grid" style="margin-top:10px;">
+          <label class="check-item"><input type="checkbox" id="ovRates" checked> 3. 運賃・燃料単価を上書き</label>
+          <label class="check-item"><input type="checkbox" id="ovLabor" checked> 4. 人件費・時間制連動を上書き</label>
+          <label class="check-item"><input type="checkbox" id="ovSurcharge" checked> 5. 割増チェック・率を上書き</label>
+          <label class="check-item"><input type="checkbox" id="ovTax" checked> 消費税率・人件費扱いを上書き</label>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="applyScreenSettingsToBatch()">画面設定で一括再計算</button>
+          <button class="btn btn-success" onclick="exportBatchExcel()">一括コースをExcel出力</button>
+          <button class="btn btn-danger btn-sm" onclick="clearBatchCourses()">一覧クリア</button>
+        </div>
+        <div id="batchSummary" class="hint" style="margin-top:8px;">CSV未取込（取込後、画面設定を一括反映して再計算できます）</div>
+        <div id="batchList" class="batch-list"></div>
       </div>
     </div>
 
@@ -424,6 +438,8 @@
   const safeFileName = (s) => String(s ?? '試算表').replace(/[\\/:*?"<>|]/g, '_').trim() || '試算表';
 
   let isSyncing = false;
+  let latestResult = null;
+  let batchCourses = [];
 
   function applyModeBackground() {
     const mode = document.getElementById('calcMode').value;
@@ -591,7 +607,6 @@
     return { ...cfg, hrRate: effectiveHrRate, workItems, driverHourly, regularHourly, activeHourly, baseFare, surchargeRatePct, surchargeFare, fuelSurcharge, waitFare, workFare, laborCost, billingExTax, tax, totalTax };
   }
 
-  let latestResult = null;
   function recalculateAll() {
     applyModeBackground();
     syncTimeRatesFromLabor();
@@ -649,6 +664,98 @@
   }
   function resetDefaults() { location.reload(); }
 
+  function renderBatchSummary() {
+    const sumEl = document.getElementById('batchSummary');
+    const listEl = document.getElementById('batchList');
+    if (!batchCourses.length) {
+      sumEl.textContent = 'CSV未取込（取込後、画面設定を一括反映して再計算できます）';
+      listEl.innerHTML = '';
+      return;
+    }
+    const exTax = batchCourses.reduce((s, r) => s + r.billingExTax, 0);
+    const total = batchCourses.reduce((s, r) => s + r.totalTax, 0);
+    sumEl.textContent = `${batchCourses.length} コース読込済｜税抜合計 ${yen(exTax)}／税込合計 ${yen(total)}`;
+    listEl.innerHTML = '<ul>' + batchCourses.map((r, i) =>
+      `<li>${i + 1}. ${esc(r.courseName)}（${esc(r.vehicle)} / ${r.calcMode === 'time' ? '時間制' : '距離制'}）：税抜 ${yen(r.billingExTax)} / 税込 ${yen(r.totalTax)}</li>`
+    ).join('') + '</ul>';
+  }
+
+  function applyScreenSettingsToBatch() {
+    if (!batchCourses.length) {
+      notify('warn', '一括対象コースがありません。先にCSVを取り込んでください。');
+      return;
+    }
+    syncTimeRatesFromLabor();
+    const ovRates = document.getElementById('ovRates').checked;
+    const ovLabor = document.getElementById('ovLabor').checked;
+    const ovSurcharge = document.getElementById('ovSurcharge').checked;
+    const ovTax = document.getElementById('ovTax').checked;
+
+    const screenRates = {
+      baseDistRate: Math.max(0, num('baseDistRate')),
+      kmRate: Math.max(0, num('kmRate')),
+      wait30Rate: Math.max(0, num('wait30Rate')),
+      baseTimeRate1h: Math.max(0, num('baseTimeRate1h')),
+      hrRate: Math.max(0, num('hrRate')),
+      fuelPrice: Math.max(0, num('fuelPrice')),
+      fuelBasePrice: Math.max(0, num('fuelBasePrice')),
+      fuelEfficiency: Math.max(0.1, num('fuelEfficiency', 5.5))
+    };
+    const screenLabor = {
+      staffType: document.getElementById('staffType').value,
+      driverSalary: Math.max(0, num('driverSalary')),
+      driverHours: Math.max(1, num('driverHours', 200)),
+      regularSalary: Math.max(0, num('regularSalary')),
+      regularHours: Math.max(1, num('regularHours', 165)),
+      burdenRate: Math.max(0, num('burdenRate')),
+      autoHrFromLabor: document.getElementById('autoHrFromLabor').checked,
+      hrMultiplier: Math.max(0.1, num('hrMultiplier', 1.25))
+    };
+    const screenSurcharge = {
+      optNight: document.getElementById('chkNight').checked,
+      optHoliday: document.getElementById('chkHoliday').checked,
+      optReefer: document.getElementById('chkReefer').checked,
+      optDanger: document.getElementById('chkDanger').checked,
+      rateNight: Math.max(0, num('rateNight')),
+      rateHoliday: Math.max(0, num('rateHoliday')),
+      rateReefer: Math.max(0, num('rateReefer')),
+      rateDanger: Math.max(0, num('rateDanger'))
+    };
+    const screenTax = {
+      taxRate: Math.max(0, num('taxRate', 10)),
+      includeLaborInTotal: document.getElementById('includeLaborInTotal').value
+    };
+
+    batchCourses = batchCourses.map(item => {
+      const nextCfg = {
+        ...item,
+        ...(ovRates ? screenRates : {}),
+        ...(ovLabor ? screenLabor : {}),
+        ...(ovSurcharge ? screenSurcharge : {}),
+        ...(ovTax ? screenTax : {})
+      };
+      return computeRecord(nextCfg, item.workItems || []);
+    });
+
+    renderBatchSummary();
+    notify('ok', `${batchCourses.length} コースへ画面設定を一括反映して再計算しました。`);
+  }
+
+  function exportBatchExcel() {
+    if (!batchCourses.length) {
+      notify('warn', '一括対象コースがありません。先にCSVを取り込んでください。');
+      return;
+    }
+    exportProposalExcelA4(batchCourses);
+  }
+
+  function clearBatchCourses() {
+    batchCourses = [];
+    document.getElementById('csvFile').value = '';
+    renderBatchSummary();
+    notify('ok', '一括コース一覧をクリアしました。');
+  }
+
   async function exportProposalExcelA4(results) {
     if (typeof ExcelJS === 'undefined') {
       notify('warn', 'ExcelJSの読み込みに失敗しました。ネットワーク接続または広告ブロックを確認してください。');
@@ -677,7 +784,6 @@
       }
     });
 
-    // 1〜7行目を全ページ印刷タイトルに固定
     ws.pageSetup.printTitlesRow = '1:7';
     ws.columns = [
       { width: 26 },
@@ -694,7 +800,6 @@
       right: { style: 'thin', color: { argb: 'FF94A3B8' } }
     };
 
-    // 1〜7行目：添付Excel準拠のヘッダ
     ws.mergeCells('A1:E1');
     const r1 = ws.getCell('A1');
     r1.value = c.quoteSubject || '定期配送運賃および付帯作業御見積書';
@@ -739,7 +844,6 @@
     ws.getCell('D5').value = c.invoiceRegNo;
     ws.getRow(5).height = 20;
 
-    // 6行目：御見積合計（税込）・税抜・消費税はコース合計行へ数式リンク
     ws.getCell('A6').value = '御見積合計（税込）';
     ws.getCell('A6').font = { name: 'Yu Gothic UI', size: 10, bold: true };
     ws.getCell('B6').numFmt = '¥#,##0';
@@ -779,7 +883,6 @@
     const totalRefs = [];
 
     results.forEach((r, idx) => {
-      // 2コース目以降は直前行で改ページし、コースがページをまたがないようにする
       if (idx > 0) {
         ws.getRow(rowNum - 1).addPageBreak();
       }
@@ -865,7 +968,6 @@
     ws.getCell('D6').value = { formula: exTaxRefs.join('+') };
     ws.getCell('E6').value = { formula: taxRefs.join('+') };
 
-    // 自動印刷範囲の設定
     wb.definedNames.add(`'${sheetName}'!$A$1:$E$${lastRow}`, '_xlnm.Print_Area');
 
     const buf = await wb.xlsx.writeBuffer();
@@ -956,8 +1058,9 @@
         };
         results.push(computeRecord(cfg, works));
       }
-      exportProposalExcelA4(results);
-      document.getElementById('batchSummary').textContent = `${results.length} コース分のA4縦型Excel(.xlsx)を出力しました。`;
+      batchCourses = results;
+      renderBatchSummary();
+      notify('ok', `${results.length} コースを取り込みました。「画面設定で一括再計算」を押すと現在の設定を反映できます。`);
     };
     reader.readAsText(file, 'UTF-8');
   }
@@ -968,6 +1071,7 @@
   applyModeBackground();
   syncTimeRatesFromLabor();
   recalculateAll();
+  renderBatchSummary();
 </script>
 </body>
 </html>
