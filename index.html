@@ -992,24 +992,27 @@
   async function exportInternalExcel(results) {
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('社内確認用', { pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
-    ws.columns = [6, 30, 10, 18, 18, 16, 10, 14, 12].map(width => ({ width }));
-    ws.addRow(['【社外秘】運賃試算と原価の比較表（税抜・円）']).font = { size: 14, bold: true, color: { argb: 'FFDC2626' } };
-    ws.addRow(['No', 'コース名', '車格', '試算運賃', '原価', '差額', '利益率', '原価の根拠', '判定']);
+    ws.columns = [6, 55, 8, 18, 22, 16, 16, 15, 15, 10, 13, 11].map(width => ({ width }));
+    ws.addRow(['【社外秘】運賃試算と原価の比較表（円）']).font = { size: 14, bold: true, color: { argb: 'FFDC2626' } };
+    ws.addRow(['No', 'コース名', '車格', '試算運賃(税抜)', '試算運賃(税込・画面)', '原価(税抜)', '原価(税込)', '差額(税抜)', '差額(税込)', '利益率', '原価の根拠', '判定']);
     results.forEach((r, i) => {
       const n = i + 3;
-      ws.addRow([i + 1, r.courseName, r.vehicle, r.billingExTax, r.costFloor || 0,
-        { formula: `D${n}-E${n}` }, { formula: `IF(D${n}=0,0,F${n}/D${n})` },
-        r.costInput ? '手入力' : '自動計算', { formula: `IF(E${n}=0,"原価なし",IF(F${n}<0,"原価割れ","OK"))` }]);
+      const factor = r.billingExTax ? Math.round(r.totalTax / r.billingExTax * 100) / 100 : 1; // 画面と同じ税率
+      ws.addRow([i + 1, r.courseName, r.vehicle, r.billingExTax, r.totalTax, r.costFloor || 0,
+        { formula: `ROUND(F${n}*${factor},0)` }, { formula: `D${n}-F${n}` }, { formula: `E${n}-G${n}` },
+        { formula: `IF(D${n}=0,0,H${n}/D${n})` }, r.costInput ? '手入力' : '自動計算',
+        { formula: `IF(F${n}=0,"原価なし",IF(H${n}<0,"原価割れ","OK"))` }]);
     });
     const last = results.length + 2, t = last + 1;
-    ws.addRow(['', '合計', '', { formula: `SUM(D3:D${last})` }, { formula: `SUM(E3:E${last})` },
-      { formula: `D${t}-E${t}` }, { formula: `IF(D${t}=0,0,F${t}/D${t})` }]).font = { bold: true };
-    for (let n = 2; n <= t; n++) for (let c = 1; c <= 9; c++) {
+    const sum = col => ({ formula: `SUM(${col}3:${col}${last})` });
+    ws.addRow(['', '合計', '', sum('D'), sum('E'), sum('F'), sum('G'), sum('H'), sum('I'),
+      { formula: `IF(D${t}=0,0,H${t}/D${t})` }]).font = { bold: true };
+    for (let n = 2; n <= t; n++) for (let c = 1; c <= 12; c++) {
       const cell = ws.getRow(n).getCell(c);
       cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
       if (n === 2) { cell.font = { bold: true }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } }; }
-      if (c >= 4 && c <= 6) cell.numFmt = '#,##0;[Red]-#,##0';
-      if (c === 7) cell.numFmt = '0.0%;[Red]-0.0%';
+      if (c >= 4 && c <= 9) cell.numFmt = '#,##0;[Red]-#,##0';
+      if (c === 10) cell.numFmt = '0.0%;[Red]-0.0%';
     }
     ws.pageSetup.printTitlesRow = '1:2';
     const url = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()]));
