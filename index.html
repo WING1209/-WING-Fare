@@ -134,6 +134,7 @@
   .batch-list tr.selected { background: #dbeafe; font-weight: 700; }
   .course-link { border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
   body.hide-cost .internal { display: none !important; }
+  table th.col-extax, table td.col-extax, table tr.selected td.col-extax { background: #ffeb3b; color: #000; font-weight: 700; white-space: nowrap; }
 </style>
 </head>
 <body class="theme-distance">
@@ -887,10 +888,10 @@
     const exTax = batchCourses.reduce((s, r) => s + r.billingExTax, 0);
     const total = batchCourses.reduce((s, r) => s + r.totalTax, 0);
     sumEl.textContent = `${batchCourses.length} コース読込済｜税抜合計 ${yen(exTax)}／税込合計 ${yen(total)}`;
-    listEl.innerHTML = '<table><thead><tr><th>コース名</th><th>車格</th><th>距離km</th><th>時間h</th><th>高速代</th><th>税込</th></tr></thead><tbody>' +
+    listEl.innerHTML = '<table><thead><tr><th>コース名</th><th>車格</th><th>距離km</th><th>時間h</th><th>高速代</th><th class="col-extax">税抜</th><th>税込</th></tr></thead><tbody>' +
       batchCourses.map((r, i) => `<tr class="${i === selectedIndex ? 'selected' : ''}" onclick="selectCourse(${i})">
         <td><button type="button" class="course-link">${esc(r.courseName)}</button></td><td>${esc(r.vehicle)}</td>
-        <td>${r.distance}</td><td>${r.driveTime}</td><td>${document.getElementById('includeHighway').checked ? yen(r.highway) : '含まない'}</td><td>${yen(r.totalTax)}${!document.getElementById('hideCost').checked && r.billingExTax < r.costFloor ? ' <span style="color:#dc2626">原価割れ</span>' : ''}</td></tr>`).join('') + '</tbody></table>';
+        <td>${r.distance}</td><td>${r.driveTime}</td><td>${document.getElementById('includeHighway').checked ? yen(r.highway) : '含まない'}</td><td class="col-extax">${yen(r.billingExTax)}</td><td>${yen(r.totalTax)}${!document.getElementById('hideCost').checked && r.billingExTax < r.costFloor ? ' <span style="color:#dc2626">原価割れ</span>' : ''}</td></tr>`).join('') + '</tbody></table>';
     renderCourseSelect();
   }
 
