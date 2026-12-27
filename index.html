@@ -133,6 +133,7 @@
   .batch-list tbody tr { cursor: pointer; }
   .batch-list tr.selected { background: #dbeafe; font-weight: 700; }
   .course-link { border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  body.hide-cost .internal { display: none !important; }
 </style>
 </head>
 <body class="theme-distance">
@@ -197,6 +198,9 @@
             <select id="calcMode" onchange="applyModeBackground()">
               <option value="distance" selected>距離制</option>
               <option value="time">時間制</option>
+<option value="combo">併用（距離＋超過時間）</option>
+<option value="max">併用（距離か時間の高い方）</option>
+<option value="cost">原価積上げ</option>
             </select>
           </div>
           <div>
@@ -212,6 +216,7 @@
             </div>
           </div>
         </div>
+        <div class="internal" style="margin-bottom:8px;"><label for="costInput">このコースの原価・支払運賃（税抜・円）※0なら自動計算</label><input type="number" id="costInput" value="0" min="0" step="100"></div>
         <div class="form-row-3">
           <div><label for="distance">走行距離（km）</label><input type="number" id="distance" value="120" min="0" step="1"></div>
           <div><label for="driveTime">拘束・稼働時間（h）</label><input type="number" id="driveTime" value="5" min="0" step="0.5"></div>
@@ -375,6 +380,8 @@
         </div>
       </div>
 
+      <div class="card"><div class="section-title">国交省基準の追加項目（選んで反映）</div><div class="checkbox-grid"><label class="check-item"><input type="checkbox" id="useSurcharge" checked> 割増を含める</label><label class="check-item"><input type="checkbox" id="useFuel" checked> 燃料サーチャージ</label><label class="check-item"><input type="checkbox" id="useWait" checked> 待機時間料</label><label class="check-item"><input type="checkbox" id="useWork" checked> 付帯作業料</label><label class="check-item"><input type="checkbox" id="useLoad" > 積込・取卸料</label><label class="check-item"><input type="checkbox" id="optExpress" > 速達割増</label><label class="check-item"><input type="checkbox" id="useBroker" > 利用運送手数料</label></div><div class="form-row-3"><div><label for="loadMin">積込＋取卸時間（分）</label><input type="number" id="loadMin" value="60" step="any"></div><div><label for="loadRate">積卸30分単価（円・仮値）</label><input type="number" id="loadRate" value="2000" step="any"></div><div><label for="wait2Pct">2時間超の待機割増（%）</label><input type="number" id="wait2Pct" value="0" step="any"></div></div><div class="form-row-3"><div><label for="stops">追加の立寄り（箇所）</label><input type="number" id="stops" value="0" step="any"></div><div><label for="stopFee">立寄り1箇所（円）</label><input type="number" id="stopFee" value="2000" step="any"></div><div><label for="otherCost">フェリー代などの実費（円）</label><input type="number" id="otherCost" value="0" step="any"></div></div><div class="form-row-3"><div><label for="rateExpress">速達割増（%）</label><input type="number" id="rateExpress" value="20" step="any"></div><div><label for="brokerPct">利用運送手数料（%）</label><input type="number" id="brokerPct" value="10" step="any"></div><div><label for="cancelPct">キャンセル料（運賃比）</label><select id="cancelPct"><option value="0">なし</option><option value="20">前々日 20%</option><option value="30">前日 30%</option><option value="50">当日 50%</option></select></div></div><div class="checkbox-grid"><label class="check-item"><input type="checkbox" id="showTerms" checked> 見積書に取引条件を記載</label></div><div class="section-title">併用・原価積上げの設定</div><div class="form-row-3"><div><label for="baseHours">併用：基礎時間（h）</label><input type="number" id="baseHours" value="8" step="any"></div><div><label for="vehicleMonthly">車両の月額固定費（円）</label><input type="number" id="vehicleMonthly" value="150000" step="any"></div><div><label for="workDays">月の稼働日数</label><input type="number" id="workDays" value="22" step="any"></div></div><div class="form-row-3"><div><label for="maintKm">修理・タイヤ等（円/km）</label><input type="number" id="maintKm" value="15" step="any"></div><div><label for="adminPct">一般管理費（%）</label><input type="number" id="adminPct" value="15" step="any"></div><div><label for="profitPct">適正利潤（%）</label><input type="number" id="profitPct" value="5" step="any"></div></div><div class="section-title">イメージの金額に近づける</div><div class="form-row-3"><div><label for="adjustPct">基本運賃の調整（%、値引きは−）</label><input type="number" id="adjustPct" value="0" step="any"></div><div><label for="targetEx">目標の税抜金額（円）</label><input type="number" id="targetEx"></div><div><button type="button" onclick="fitTarget()">目標に合わせて調整</button> <button type="button" onclick="mlitPreset()">割増を国の目安に</button></div></div></div>
+
       <!-- 6. 複数コースCSV一括 -->
       <div class="card">
         <div class="section-title">6. 複数配送コース一括計算（日本語CSV取込 → 画面設定一括反映 → A4縦型Excel出力）</div>
@@ -421,7 +428,12 @@
           <select id="courseSelect" onchange="selectCourse(Number(this.value))"></select>
           <button type="button" class="btn btn-primary btn-sm" style="margin-top:6px;" onclick="applyScreenSettingsToBatch()">この設定を全コースに反映</button>
         </div>
-        <label class="check-item" style="margin-bottom:10px;font-weight:700;"><input type="checkbox" id="includeHighway" checked onchange="toggleHighway()"> 高速代を含める</label>
+        <div class="checkbox-grid" style="margin-bottom:8px;">
+<label class="check-item"><input type="checkbox" id="outCustomer" checked> Excel：お客様提出用</label>
+<label class="check-item"><input type="checkbox" id="outInternal"> Excel：社内確認用（原価入り）</label>
+<label class="check-item"><input type="checkbox" id="hideCost" onchange="document.body.classList.toggle('hide-cost', this.checked); renderBatchSummary()"> 画面の原価を隠す</label>
+</div>
+<label class="check-item" style="margin-bottom:10px;font-weight:700;"><input type="checkbox" id="includeHighway" checked onchange="toggleHighway()"> 高速代を含める</label>
         <div class="summary-box">
           <div style="font-size:0.78rem;opacity:0.85;">試算合計（税込）</div>
           <div class="total-yen" id="resTotalTax">¥0</div>
@@ -438,7 +450,10 @@
           <li><span>燃料サーチャージ</span><strong id="resFuel">¥0</strong></li>
           <li><span>待機時間料</span><strong id="resWait">¥0</strong></li>
           <li><span>付帯作業料（複数合計）</span><strong id="resWork">¥0</strong></li>
-          <li><span>高速道路料金</span><strong id="resHighway">¥0</strong></li>
+          <li><span>追加料金（積卸・立寄り・実費・手数料等）</span><strong id="resExtra">¥0</strong></li>
+<li class="internal"><span>原価（社内用・税抜）</span><strong id="resCost">¥0</strong></li>
+<li class="internal"><span>原価との差額（社内用）</span><strong id="resMargin">¥0</strong></li>
+<li><span>高速道路料金</span><strong id="resHighway">¥0</strong></li>
           <li><span>参考人件費（<span id="resStaffLabel">ドライバー</span>）</span><strong id="resLabor">¥0</strong></li>
           <li class="strong"><span>消費税</span><span id="resTax">¥0</span></li>
         </ul>
@@ -534,7 +549,7 @@
     } else {
       document.body.classList.add('theme-distance');
       card.classList.add('mode-distance');
-      badge.textContent = '現在：距離制';
+      badge.textContent = '現在：' + MODE_NAMES[mode];
     }
   }
 
@@ -624,6 +639,8 @@
     return rows;
   }
   function onVehicleSelect() {
+    const vc = VEHICLE_COSTS[document.getElementById('vehicle').value];
+    if (vc) { document.getElementById('vehicleMonthly').value = vc[0]; document.getElementById('maintKm').value = vc[1]; }
     const d = VEHICLE_DEFAULTS[document.getElementById('vehicle').value];
     if (!d) return;
     document.getElementById('baseDistRate').value = d.baseDist;
@@ -690,32 +707,98 @@
     }
     return parts.join(' ').replace(/\s+:/g, ':').trim();
   }
+  const EXT = {"useSurcharge": true, "useFuel": true, "useWait": true, "useWork": true, "useLoad": false, "optExpress": false, "useBroker": false, "showTerms": true, "loadMin": 60, "loadRate": 2000, "wait2Pct": 0, "stops": 0, "stopFee": 2000, "otherCost": 0, "rateExpress": 20, "brokerPct": 10, "cancelPct": "0", "baseHours": 8, "vehicleMonthly": 150000, "workDays": 22, "maintKm": 15, "adminPct": 15, "profitPct": 5, "adjustPct": 0};
+  const MODE_NAMES = { distance:'距離制', time:'時間制', combo:'併用（距離＋超過時間）', max:'併用（高い方）', cost:'原価積上げ' };
+  function readExt() {
+    const o = {};
+    Object.entries(EXT).forEach(([k, d]) => {
+      const el = document.getElementById(k);
+      o[k] = typeof d === 'boolean' ? el.checked : typeof d === 'string' ? el.value : (k === 'adjustPct' ? num(k) : Math.max(0, num(k)));
+    });
+    return o;
+  }
+  const VEHICLE_COSTS = { kei: [60000, 8], '2t': [110000, 12], '4t': [150000, 15], '10t': [230000, 22], trailer: [300000, 28] };
+  const EXT_KEY = 'wing_fare_ext_v1';
+  function saveExt() { try { localStorage.setItem(EXT_KEY, JSON.stringify(readExt())); } catch (_) {} }
+  function loadExt() {
+    try {
+      Object.entries(JSON.parse(localStorage.getItem(EXT_KEY) || '{}')).forEach(([k, v]) => {
+        const el = document.getElementById(k);
+        if (el) { if (typeof v === 'boolean') el.checked = v; else el.value = v; }
+      });
+    } catch (_) {}
+  }
+  function mlitPreset() {
+    ['rateNight','rateHoliday','rateReefer','rateExpress'].forEach(id => document.getElementById(id).value = 20);
+    document.getElementById('wait2Pct').value = 50;
+    document.getElementById('fuelBasePrice').value = 120;
+    recalculateAll();
+  }
+  function fitTarget() {
+    const target = num('targetEx'), el = document.getElementById('adjustPct');
+    if (target <= 0) return notify('warn', '目標の税抜金額を入力してください。');
+    el.value = 0; recalculateAll(); const a = latestResult.billingExTax;
+    el.value = 100; recalculateAll(); const b = latestResult.billingExTax;
+    el.value = b === a ? 0 : Math.max(-100, (target - a) / (b - a) * 100).toFixed(2);
+    recalculateAll();
+  }
+
   function computeRecord(cfg, workItems) {
+    cfg = { ...EXT, ...cfg };
     const burdenFactor = 1 + (cfg.burdenRate / 100);
     const driverHourly = (cfg.driverSalary * burdenFactor) / Math.max(1, cfg.driverHours);
     const regularHourly = (cfg.regularSalary * burdenFactor) / Math.max(1, cfg.regularHours);
     const activeHourly = cfg.staffType === 'regular' ? regularHourly : driverHourly;
     const effectiveHrRate = cfg.autoHrFromLabor ? Math.round(activeHourly * cfg.hrMultiplier) : cfg.hrRate;
     workItems = workItems.map(w => ({ ...w, subtotal: Math.round(w.unitPrice * w.qty) }));
-    const baseFare = Math.round(cfg.calcMode === 'time'
-      ? cfg.baseTimeRate1h + Math.max(0, cfg.driveTime - 1) * effectiveHrRate
-      : cfg.baseDistRate + cfg.distance * cfg.kmRate);
+    const distFare = cfg.baseDistRate + cfg.distance * cfg.kmRate;
+    const timeFare = cfg.baseTimeRate1h + Math.max(0, cfg.driveTime - 1) * effectiveHrRate;
+    const costFare = (activeHourly * cfg.driveTime + cfg.vehicleMonthly / Math.max(1, cfg.workDays)
+      + cfg.distance * (cfg.maintKm + cfg.fuelBasePrice / Math.max(0.1, cfg.fuelEfficiency)))
+      * (1 + cfg.adminPct / 100) * (1 + cfg.profitPct / 100);
+    const rawBase = { time: timeFare, combo: distFare + Math.max(0, cfg.driveTime - cfg.baseHours) * effectiveHrRate,
+      max: Math.max(distFare, timeFare), cost: costFare }[cfg.calcMode] ?? distFare;
+    const baseFare = Math.round(rawBase * Math.max(0, 1 + cfg.adjustPct / 100));
+    const cancel = Number(cfg.cancelPct) || 0;
     let surchargeRatePct = 0;
-    if (cfg.optNight) surchargeRatePct += cfg.rateNight;
-    if (cfg.optHoliday) surchargeRatePct += cfg.rateHoliday;
-    if (cfg.optReefer) surchargeRatePct += cfg.rateReefer;
-    if (cfg.optDanger) surchargeRatePct += cfg.rateDanger;
-    const surchargeFare = Math.round(baseFare * (surchargeRatePct / 100));
-    const fuelDiff = Math.max(0, cfg.fuelPrice - cfg.fuelBasePrice);
-    const fuelSurcharge = Math.round((cfg.distance / Math.max(0.1, cfg.fuelEfficiency)) * fuelDiff);
-    const waitFare = Math.round(cfg.waitUnits * cfg.wait30Rate);
-    const workFare = workItems.reduce((s, w) => s + Math.round(w.unitPrice * w.qty), 0);
+    if (cfg.useSurcharge) [['optNight','rateNight'],['optHoliday','rateHoliday'],['optReefer','rateReefer'],['optDanger','rateDanger'],['optExpress','rateExpress']]
+      .forEach(([o, r]) => { if (cfg[o]) surchargeRatePct += cfg[r]; });
+    let surchargeFare = Math.round(baseFare * (surchargeRatePct / 100));
+    let fuelSurcharge = cfg.useFuel ? Math.round((cfg.distance / Math.max(0.1, cfg.fuelEfficiency)) * Math.max(0, cfg.fuelPrice - cfg.fuelBasePrice)) : 0;
+    // 荷待ち（30分超の分）と荷役の合計が2時間を超えた待機分に割増
+    const over2h = Math.min(cfg.waitUnits, Math.max(0, 30 + cfg.waitUnits * 30 + (cfg.useLoad ? cfg.loadMin : 0) - 120) / 30);
+    let waitFare = cfg.useWait ? Math.round((cfg.waitUnits + over2h * cfg.wait2Pct / 100) * cfg.wait30Rate) : 0;
+    let workFare = cfg.useWork ? workItems.reduce((s, w) => s + w.subtotal, 0) : 0;
+    if (!cfg.useWork) workItems = workItems.map(w => ({ ...w, subtotal: 0 }));
+    let highwayCharge = document.getElementById('includeHighway').checked ? cfg.highway : 0;
+    const extras = [];
+    const add = (name, cond, amount) => { if (amount > 0) extras.push({ name, cond, amount: Math.round(amount) }); };
+    if (cancel) {
+      add('キャンセル料', `基本運賃の${cancel}%`, baseFare * cancel / 100);
+      surchargeFare = fuelSurcharge = waitFare = workFare = highwayCharge = 0;
+      workItems = workItems.map(w => ({ ...w, subtotal: 0 }));
+    } else {
+      if (cfg.useLoad) add('積込料・取卸料', `${cfg.loadMin}分／30分${cfg.loadRate}円`, Math.ceil(cfg.loadMin / 30) * cfg.loadRate);
+      add('追加立寄り料', `${cfg.stops}箇所×${cfg.stopFee}円`, cfg.stops * cfg.stopFee);
+      if (cfg.useBroker) add('利用運送手数料', `運賃・料金の${cfg.brokerPct}%`,
+        (baseFare + surchargeFare + fuelSurcharge + waitFare + workFare + extras.reduce((s, e) => s + e.amount, 0)) * cfg.brokerPct / 100);
+      add('フェリー代等', '実費', cfg.otherCost);
+    }
+    const extraFare = extras.reduce((s, e) => s + e.amount, 0);
+    // 利益を含まない原価（軽油は実勢価格）。社内確認用で見積書には出さない
+    const autoCost = cancel ? 0 : Math.round((activeHourly * cfg.driveTime + cfg.vehicleMonthly / Math.max(1, cfg.workDays)
+      + cfg.distance * (cfg.maintKm + cfg.fuelPrice / Math.max(0.1, cfg.fuelEfficiency))) * (1 + cfg.adminPct / 100)
+      + highwayCharge + (cfg.otherCost || 0));
+    const costInput = Math.max(0, Number(cfg.costInput) || 0);
+    const costFloor = costInput || autoCost;
     const laborCost = Math.round(activeHourly * cfg.driveTime);
-    const highwayCharge = document.getElementById('includeHighway').checked ? cfg.highway : 0;
-    const billingExTax = Math.round(baseFare + surchargeFare + fuelSurcharge + waitFare + workFare + highwayCharge + (cfg.includeLaborInTotal === 'add' ? laborCost : 0));
+    const laborAdded = cfg.includeLaborInTotal === 'add' && cfg.calcMode !== 'cost' && !cancel; // 原価積上げは人件費込み
+    // baseFare を上書きしないようキャンセル時は0にする
+    const billedBase = cancel ? 0 : baseFare;
+    const billingExTax = Math.round(billedBase + surchargeFare + fuelSurcharge + waitFare + workFare + highwayCharge + extraFare + (laborAdded ? laborCost : 0));
     const tax = Math.round(billingExTax * (cfg.taxRate / 100));
     const totalTax = billingExTax + tax;
-    return { ...cfg, highwayCharge, hrRate: effectiveHrRate, workItems, driverHourly, regularHourly, activeHourly, baseFare, surchargeRatePct, surchargeFare, fuelSurcharge, waitFare, workFare, laborCost, billingExTax, tax, totalTax };
+    return { ...cfg, highwayCharge, hrRate: effectiveHrRate, workItems, driverHourly, regularHourly, activeHourly, extras, extraFare, costInput, costFloor, laborAdded, baseFare: billedBase, surchargeRatePct, surchargeFare, fuelSurcharge, waitFare, workFare, laborCost, billingExTax, tax, totalTax };
   }
 
   function recalculateAll() {
@@ -744,7 +827,9 @@
       optNight: document.getElementById('chkNight').checked, optHoliday: document.getElementById('chkHoliday').checked,
       optReefer: document.getElementById('chkReefer').checked, optDanger: document.getElementById('chkDanger').checked,
       rateNight: Math.max(0, num('rateNight')), rateHoliday: Math.max(0, num('rateHoliday')),
-      rateReefer: Math.max(0, num('rateReefer')), rateDanger: Math.max(0, num('rateDanger'))
+      rateReefer: Math.max(0, num('rateReefer')), rateDanger: Math.max(0, num('rateDanger')),
+      ...readExt(),
+      costInput: Math.max(0, num('costInput'))
     };
     const r = computeRecord(cfg, workItems);
     if (batchCourses[selectedIndex]) {
@@ -774,11 +859,17 @@
     document.getElementById('resHighway').textContent = document.getElementById('includeHighway').checked ? yen(r.highwayCharge) : '含まない';
     document.getElementById('resStaffLabel').textContent = r.staffType === 'regular' ? '正社員' : 'ドライバー';
     document.getElementById('resLabor').textContent = yen(r.laborCost);
+    const margin = r.billingExTax - (r.costFloor || 0);
+    document.getElementById('resCost').textContent = r.costFloor ? yen(r.costFloor) : '―';
+    const m = document.getElementById('resMargin');
+    m.textContent = r.costFloor ? (margin < 0 ? '原価割れ −' + yen(-margin) : '+' + yen(margin)) : '―';
+    m.style.color = margin < 0 ? '#dc2626' : '';
+    document.getElementById('resExtra').textContent = yen(r.extraFare);
     document.getElementById('resTax').textContent = yen(r.tax);
     const denom = Math.max(1, r.billingExTax + (r.includeLaborInTotal === 'reference' ? r.laborCost : 0));
     document.getElementById('barBase').style.width = ((r.baseFare / denom) * 100).toFixed(1) + '%';
     document.getElementById('barSurcharge').style.width = ((r.surchargeFare / denom) * 100).toFixed(1) + '%';
-    document.getElementById('barFuelWork').style.width = (((r.fuelSurcharge + r.workFare + r.waitFare) / denom) * 100).toFixed(1) + '%';
+    document.getElementById('barFuelWork').style.width = (((r.fuelSurcharge + r.workFare + r.waitFare + (r.extraFare || 0)) / denom) * 100).toFixed(1) + '%';
     document.getElementById('barHighway').style.width = ((r.highwayCharge / denom) * 100).toFixed(1) + '%';
     document.getElementById('barLabor').style.width = ((r.laborCost / denom) * 100).toFixed(1) + '%';
   }
@@ -799,7 +890,7 @@
     listEl.innerHTML = '<table><thead><tr><th>コース名</th><th>車格</th><th>距離km</th><th>時間h</th><th>高速代</th><th>税込</th></tr></thead><tbody>' +
       batchCourses.map((r, i) => `<tr class="${i === selectedIndex ? 'selected' : ''}" onclick="selectCourse(${i})">
         <td><button type="button" class="course-link">${esc(r.courseName)}</button></td><td>${esc(r.vehicle)}</td>
-        <td>${r.distance}</td><td>${r.driveTime}</td><td>${document.getElementById('includeHighway').checked ? yen(r.highway) : '含まない'}</td><td>${yen(r.totalTax)}</td></tr>`).join('') + '</tbody></table>';
+        <td>${r.distance}</td><td>${r.driveTime}</td><td>${document.getElementById('includeHighway').checked ? yen(r.highway) : '含まない'}</td><td>${yen(r.totalTax)}${!document.getElementById('hideCost').checked && r.billingExTax < r.costFloor ? ' <span style="color:#dc2626">原価割れ</span>' : ''}</td></tr>`).join('') + '</tbody></table>';
     renderCourseSelect();
   }
 
@@ -842,7 +933,8 @@
       rateNight: Math.max(0, num('rateNight')),
       rateHoliday: Math.max(0, num('rateHoliday')),
       rateReefer: Math.max(0, num('rateReefer')),
-      rateDanger: Math.max(0, num('rateDanger'))
+      rateDanger: Math.max(0, num('rateDanger')),
+      ...readExt()
     };
     const screenTax = {
       taxRate: Math.max(0, num('taxRate', 10)),
@@ -889,6 +981,47 @@
   }
 
   async function exportProposalExcelA4(results) {
+    const customer = document.getElementById('outCustomer').checked;
+    const internal = document.getElementById('outInternal').checked;
+    if (!customer && !internal) return notify('warn', '出力するExcel（提出用・社内確認用）にチェックを入れてください。');
+    if (typeof ExcelJS === 'undefined') return notify('warn', 'ExcelJSの読み込みに失敗しました。');
+    if (customer) await exportCustomerExcel(results);
+    if (internal) await exportInternalExcel(results);
+  }
+
+  async function exportInternalExcel(results) {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('社内確認用', { pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+    ws.columns = [6, 30, 10, 18, 18, 16, 10, 14, 12].map(width => ({ width }));
+    ws.addRow(['【社外秘】運賃試算と原価の比較表（税抜・円）']).font = { size: 14, bold: true, color: { argb: 'FFDC2626' } };
+    ws.addRow(['No', 'コース名', '車格', '試算運賃', '原価', '差額', '利益率', '原価の根拠', '判定']);
+    results.forEach((r, i) => {
+      const n = i + 3;
+      ws.addRow([i + 1, r.courseName, r.vehicle, r.billingExTax, r.costFloor || 0,
+        { formula: `D${n}-E${n}` }, { formula: `IF(D${n}=0,0,F${n}/D${n})` },
+        r.costInput ? '手入力' : '自動計算', { formula: `IF(E${n}=0,"原価なし",IF(F${n}<0,"原価割れ","OK"))` }]);
+    });
+    const last = results.length + 2, t = last + 1;
+    ws.addRow(['', '合計', '', { formula: `SUM(D3:D${last})` }, { formula: `SUM(E3:E${last})` },
+      { formula: `D${t}-E${t}` }, { formula: `IF(D${t}=0,0,F${t}/D${t})` }]).font = { bold: true };
+    for (let n = 2; n <= t; n++) for (let c = 1; c <= 9; c++) {
+      const cell = ws.getRow(n).getCell(c);
+      cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
+      if (n === 2) { cell.font = { bold: true }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } }; }
+      if (c >= 4 && c <= 6) cell.numFmt = '#,##0;[Red]-#,##0';
+      if (c === 7) cell.numFmt = '0.0%;[Red]-0.0%';
+    }
+    ws.pageSetup.printTitlesRow = '1:2';
+    const url = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()]));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '【社外秘】運賃原価比較表.xlsx';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify('ok', '社内確認用Excel（社外秘）を出力しました。');
+  }
+
+  async function exportCustomerExcel(results) {
     if (typeof ExcelJS === 'undefined') {
       notify('warn', 'ExcelJSの読み込みに失敗しました。ネットワーク接続または広告ブロックを確認してください。');
       return;
@@ -999,6 +1132,11 @@
     ws.getCell('A7').font = { name: 'Yu Gothic UI', size: 9, bold: true };
     ws.getCell('A7').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
     ws.getRow(7).height = 20;
+    if (document.getElementById('showTerms').checked) {
+      ws.getCell('A7').value += '\n条件：待機・積卸・附帯作業・有料道路等は運賃と別に申し受けます。燃料サーチャージは軽油基準価格との差で算出します。内容変更時は再見積りします。';
+      ws.getCell('A7').alignment = { wrapText: true, vertical: 'middle' };
+      ws.getRow(7).height = 40;
+    }
 
     for (let r = 2; r <= 7; r++) {
       for (let col = 1; col <= 5; col++) {
@@ -1015,10 +1153,10 @@
     const perPage = results.length > 1 ? Number(document.getElementById('perPage').value) || 1 : 1;
     const dense = perPage === 4; // 4コース時は上下余白と行を詰める
     if (dense) Object.assign(ws.pageSetup.margins, { top: 0.3, bottom: 0.3 });
-    const PAGE_BODY = dense ? 630 : 610, GAP = dense ? 6 : 8;
+    const PAGE_BODY = (dense ? 630 : 610) - (document.getElementById('showTerms').checked ? 20 : 0), GAP = dense ? 6 : 8;
     const compact = perPage === 3;
     const titleH = dense ? 15 : compact ? 18 : 22, headH = dense ? 13 : compact ? 16 : 20;
-    const lineCount = (r) => (withHighway ? 9 : 8) + r.workItems.length; // 明細と合計の行数
+    const lineCount = (r) => (withHighway ? 9 : 8) + r.workItems.length + (r.extras || []).length; // 明細と合計の行数
     const maxLines = results.reduce((m, r) => Math.max(m, lineCount(r)), 0);
     const fitH = ((PAGE_BODY - GAP * (perPage - 1)) / perPage - titleH - headH) / maxLines;
     const rowH = Math.min(19, Math.max(dense ? 10.5 : 12.5, Math.floor(fitH * 4) / 4));
@@ -1041,7 +1179,7 @@
 
       ws.mergeCells(`A${rowNum}:E${rowNum}`);
       const titleCell = ws.getCell(`A${rowNum}`);
-      titleCell.value = `コース ${idx + 1}：${r.courseName}（${r.vehicle} / ${r.calcMode === 'time' ? '時間制' : '距離制'} / ${r.distance}km / ${r.driveTime}h）`;
+      titleCell.value = `コース ${idx + 1}：${r.courseName}（${r.vehicle} / ${MODE_NAMES[r.calcMode]} / ${r.distance}km / ${r.driveTime}h）`;
       titleCell.font = { name: 'Yu Gothic UI', size: dense ? 9 : 10, bold: true, color: { argb: 'FFFFFFFF' } };
       titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
       ws.getRow(rowNum).height = titleH;
@@ -1083,18 +1221,19 @@
         rowNum++;
       };
 
-      addDetailRow('基本運賃', r.calcMode === 'time' ? '時間制(1h基準)' : '距離制', 1, r.baseFare, '');
+      addDetailRow('基本運賃', MODE_NAMES[r.calcMode], 1, r.baseFare, '');
       addDetailRow('割増料金', `+${r.surchargeRatePct}%`, 1, r.surchargeFare, '基本運賃へ適用');
       addDetailRow('燃料サーチャージ', `軽油${r.fuelPrice}-基準${r.fuelBasePrice}`, `${r.distance}km`, r.fuelSurcharge, `燃費${r.fuelEfficiency}km/L`);
       addDetailRow('待機時間料', `30分単価 ${r.wait30Rate}円`, r.waitUnits, r.waitFare, '規定超過分');
-      if (withHighway) addDetailRow('高速道路料金', '実費', 1, r.highway, '');
+      (r.extras || []).forEach(e => addDetailRow(e.name, e.cond, 1, e.amount, ''));
+      if (withHighway) addDetailRow('高速道路料金', '実費', 1, r.highwayCharge, '');
       r.workItems.forEach(w => {
         addDetailRow(`付帯作業：${w.name}`, `${w.unitPrice}円`, w.qty, w.subtotal, '個別設定');
       });
       addDetailRow('参考人件費', `${r.staffType === 'regular' ? '正社員' : 'ドライバー'} ${Math.round(r.activeHourly)}円/h`, `${r.driveTime}h`, r.laborCost, r.includeLaborInTotal === 'add' ? '請求加算済' : '参考表示');
 
       const detailEndRow = rowNum - 1;
-      const billingItemsEndRow = r.includeLaborInTotal === 'add' ? detailEndRow : detailEndRow - 1;
+      const billingItemsEndRow = (r.laborAdded ?? r.includeLaborInTotal === 'add') ? detailEndRow : detailEndRow - 1;
 
       const exTaxRow = rowNum;
       ws.mergeCells(`A${exTaxRow}:C${exTaxRow}`);
@@ -1263,7 +1402,7 @@
         const autoHrFromLabor = parseBoolFlag(r.autoHrFromLabor);
         const hrMultiplier = nz(r.hrMultiplier, 1.25);
         const modeRaw = String(r.calcMode || '').trim();
-        const calcMode = (modeRaw === 'time' || modeRaw.includes('時間')) ? 'time' : 'distance';
+        const calcMode = modeRaw.includes('原価') ? 'cost' : modeRaw.includes('高い') ? 'max' : modeRaw.includes('併用') ? 'combo' : (modeRaw === 'time' || modeRaw.includes('時間')) ? 'time' : 'distance';
         const laborTreatRaw = String(r.includeLaborInTotal || '').trim();
         const includeLaborInTotal = (laborTreatRaw === 'add' || laborTreatRaw.includes('加算')) ? 'add' : 'reference';
         const cfg = {
@@ -1306,17 +1445,17 @@
   const COURSES_KEY = 'wing_fare_courses_v1';
   let selectedIndex = -1;
   let lastStamp = 0;
-  const FIELD_IDS = ['courseName','calcMode','vehicle','distance','driveTime','highway','waitUnits','staffType','includeLaborInTotal',
+  const FIELD_IDS = ['costInput','courseName','calcMode','vehicle','distance','driveTime','highway','waitUnits','staffType','includeLaborInTotal',
     'baseDistRate','kmRate','wait30Rate','baseTimeRate1h','hrRate','hrMultiplier','fuelEfficiency','fuelPrice','fuelBasePrice','taxRate',
-    'driverSalary','driverHours','regularSalary','regularHours','burdenRate','rateNight','rateHoliday','rateReefer','rateDanger'];
-  const CHECK_IDS = { autoHrFromLabor: 'autoHrFromLabor', chkNight: 'optNight', chkHoliday: 'optHoliday', chkReefer: 'optReefer', chkDanger: 'optDanger' };
+    'driverSalary','driverHours','regularSalary','regularHours','burdenRate','rateNight','rateHoliday','rateReefer','rateDanger', ...Object.keys(EXT).filter(k => typeof EXT[k] !== 'boolean')];
+  const CHECK_IDS = { autoHrFromLabor: 'autoHrFromLabor', chkNight: 'optNight', chkHoliday: 'optHoliday', chkReefer: 'optReefer', chkDanger: 'optDanger', useSurcharge: 'useSurcharge', useFuel: 'useFuel', useWait: 'useWait', useWork: 'useWork', useLoad: 'useLoad', optExpress: 'optExpress', useBroker: 'useBroker' };
 
   function ensureVehicle(name) {
     const sel = document.getElementById('vehicle');
     if (![...sel.options].some(o => o.value === name)) sel.add(new Option(name, name));
   }
   function selectCourse(i) {
-    const r = batchCourses[i];
+    const r = batchCourses[i] && { ...EXT, costInput: 0, ...batchCourses[i] };
     selectedIndex = r ? i : -1;
     if (r) {
       ensureVehicle(r.vehicle);
@@ -1348,7 +1487,7 @@
     try {
       const d = JSON.parse(localStorage.getItem(COURSES_KEY) || 'null');
       if (!d || !Array.isArray(d.courses)) return;
-      batchCourses = d.courses;
+      batchCourses = d.courses.map(r => computeRecord(r, r.workItems || []));
       lastStamp = d.lastStamp || 0;
       batchCourses.forEach(r => ensureVehicle(r.vehicle));
       selectCourse(d.selectedIndex);
@@ -1365,7 +1504,8 @@
   function ratesFor(vehicle, auto) {
     const d = VEHICLE_DEFAULTS[vehicle];
     if (!d) return {};
-    return { baseDistRate: d.baseDist, kmRate: d.kmRate, wait30Rate: d.wait30, fuelEfficiency: d.mpg, ...(auto ? {} : { hrRate: d.hrRate }) };
+    const vc = VEHICLE_COSTS[vehicle];
+    return { vehicleMonthly: vc[0], maintKm: vc[1], baseDistRate: d.baseDist, kmRate: d.kmRate, wait30Rate: d.wait30, fuelEfficiency: d.mpg, ...(auto ? {} : { hrRate: d.hrRate }) };
   }
   function importFromSimulator() {
     let data;
@@ -1383,7 +1523,7 @@
       const prev = old.get(c.courseName);
       const vehicle = toVehicleKey(c.vehicle);
       ensureVehicle(vehicle);
-      const base = prev || { ...screen, waitUnits: 0 };
+      const base = prev || { ...screen, waitUnits: 0, costInput: 0 };
       const rates = prev && prev.vehicle === vehicle ? {} : ratesFor(vehicle, base.autoHrFromLabor);
       return computeRecord({ ...base, ...rates, courseName: c.courseName, vehicle,
         distance: c.distance, driveTime: c.driveTime, highway: c.highway }, prev ? prev.workItems : works);
@@ -1405,6 +1545,8 @@
 
   loadCustomVehicles();
   loadCompanyInfo();
+  loadExt();
+  document.addEventListener('change', e => { if (e.target.id in EXT) saveExt(); });
   try { document.getElementById('includeHighway').checked = localStorage.getItem('wing_fare_highway') !== '0'; } catch (_) {}
   try {
     const saved = localStorage.getItem('wing_fare_per_page');
